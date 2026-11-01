@@ -4,7 +4,7 @@ import { CODE_HIGHLIGHT } from '../lib/code-highlight';
 import remarkGfm from 'remark-gfm';
 import { localPathToSrc } from '../lib/local-paths';
 import {
-    ArrowDown, ArrowUp, Bold, BookA, BookOpenText, Calendar, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Code, Copy, Eye, EyeOff, Feather, FileDown, GalleryVerticalEnd, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Italic, LayoutTemplate, Library, Link as LinkIcon, Link2, List, ListChecks, ListOrdered, MessageCircleQuestionMark, Minus, MoreVertical, NotebookPen, Pencil, Play, Plus, Quote as QuoteIcon, RemoveFormatting, Search, Strikethrough, Sigma, Table as TableIcon, Trash2, Type, User, Users, Video as VideoIcon, Wand2, X, Image, HardDrive,
+    ArrowDown, ArrowUp, Bold, BookA, BookOpenText, Calendar, CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Clock, Code, Copy, Eye, EyeOff, Feather, FileDown, FileText, GalleryVerticalEnd, Heading1, Heading2, Heading3, Heading4, Heading5, Heading6, Highlighter, Italic, LayoutTemplate, Library, Link as LinkIcon, Link2, List, ListChecks, ListOrdered, MessageCircleQuestionMark, Minus, MoreVertical, NotebookPen, Pencil, Play, Plus, Quote as QuoteIcon, RemoveFormatting, Search, Strikethrough, Sigma, Table as TableIcon, Trash2, Type, User, Users, Video as VideoIcon, Wand2, X, Image, HardDrive,
 } from 'lucide-react';
 import {
     addCalendarNoteEntry, addNoteToWorkbook, calendarToday, createNote, deleteNote, getNote, getVideoCard, getWdbsRoots, listCalendarTracks, listNotes, listWorkbooks,
@@ -50,6 +50,7 @@ import { WorkbooksPanel } from './WorkbooksPanel';
 import { errorText } from '../lib/error-text';
 import { Segmented } from './ui/Segmented';
 import { isLocalSrc } from '../lib/local-paths';
+import { Modal } from './Modal';
 
 /** The page width (px) under which the note's tools are drawn as icons alone. */
 const COMPACT_TOOLS_BELOW = 660;
@@ -505,52 +506,128 @@ function NoteItem({ node, className, children, ...props }: ComponentProps<'li'> 
     return <li className={className} {...props}>{live(children)}</li>;
 }
 
+// ── PDF Viewer ───────────────────────────────────────────────────────────────
+
+/** Full-screen PDF viewer that opens when a local PDF chip is clicked in a note.
+ *  Uses the app's standard Modal so the header, X button, backdrop and stacking
+ *  match every other dialog (Biography, Glossary, …). */
+function PdfViewerModal({ src, label, onClose }: { src: string; label: string; onClose: () => void }) {
+    return (
+        <Modal
+            onClose={onClose}
+            title={label || 'PDF Document'}
+            icon={FileText}
+            size="full"
+            bodyClassName="p-0"
+            // Full width; height accounts for the title bar (--k-titlebar-height = 1.75rem) and the backdrop's p-4 gutter.
+            className="w-full !max-w-[calc(100vw-2rem)] h-[90vh] !max-h-[90vh]"
+        >
+            <iframe
+                src={src}
+                title={label || 'PDF Document'}
+                className="w-full h-full"
+                style={{ display: 'block', border: 'none' }}
+            />
+        </Modal>
+    );
+}
+
+
+// ── Note Reading ─────────────────────────────────────────────────────────────
+
 /** A note as it reads: Markdown, with citations as cards and its "Q:" / "A:" lines as question-and-answer blocks.
  *  `localBadge`: a "Local Image File" badge on the images that are files on this computer, for WYSIWYG Mode (where the note
  *  is being written, so it's worth knowing which images only this computer has); Read leaves it off. */
 function NoteReading({ body, localBadge = false }: { body: string; localBadge?: boolean }) {
+    const [pdfSrc, setPdfSrc] = useState<string | null>(null);
+    const [pdfLabel, setPdfLabel] = useState('');
     if (!body.trim()) return <p className="text-sm text-gray-600 italic">Nothing written yet.</p>;
     return (
-        <div className="leading-relaxed prose dark:prose-invert prose-sm max-w-none prose-pre:bg-black/50 prose-code:text-red-400">
-            <ReactMarkdown
-                // Callouts can fold here, and have a title of their own, written as Obsidian writes them.
-                // And maths: `$...$` in a line, `$$...$$` on lines of its own (lib/note-math.ts).
-                remarkPlugins={[...NOTE_MATH_REMARK, remarkGfm, remarkQa, [remarkCallouts, { foldable: true }], remarkHighlight, [remarkTimestamps, { chips: false }], remarkEmbeds]}
-                rehypePlugins={[...NOTE_MATH_REHYPE, ...CODE_HIGHLIGHT]}
-                urlTransform={markdownUrlTransform}
-                components={{
-                    a: NoteLink,
-                    blockquote: Quote,
-                    div: NoteBlock,
-                    li: NoteItem,
-                    // By now markdownUrlTransform has already turned a local path into Tauri's asset URL, so `src`
-                    // is checked for that form (isLocalSrc), not run through localPathToSrc again. The image has no
-                    // margin of its own (prose gives images one) so the badge sits on the image's corner. Its colors
-                    // come from the Content Theme's variables (inline, so no class remapping can turn them), with
-                    // the plain black and white as the fallback when no Content Theme is on.
-                    img: ({ node: _node, src, ...props }) => (
-                        <span className="relative inline-block my-4">
-                            <img src={src} {...props} className="block !my-0 rounded-xl border border-white/10" />
-                            {localBadge && isLocalSrc(src) && (
-                                <span
-                                    className="absolute bottom-2 right-2 px-3 py-1.5 rounded-md text-[10px] font-bold leading-none flex items-center gap-1.5 border select-none"
-                                    style={{
-                                        background: 'color-mix(in srgb, var(--k-bg, #000) 85%, transparent)',
-                                        color: 'var(--k-text-white, #fff)',
-                                        borderColor: 'color-mix(in srgb, var(--k-text-white, #fff) 15%, transparent)',
-                                    }}
-                                >
-                                    <HardDrive className="w-3 h-3" />
-                                    Local Image File
+        <>
+            {pdfSrc && (
+                <PdfViewerModal
+                    src={pdfSrc}
+                    label={pdfLabel}
+                    onClose={() => setPdfSrc(null)}
+                />
+            )}
+            <div className="leading-relaxed prose dark:prose-invert prose-sm max-w-none prose-pre:bg-black/50 prose-code:text-red-400">
+                <ReactMarkdown
+                    // Callouts can fold here, and have a title of their own, written as Obsidian writes them.
+                    // And maths: `$...$` in a line, `$$...$$` on lines of its own (lib/note-math.ts).
+                    remarkPlugins={[...NOTE_MATH_REMARK, remarkGfm, remarkQa, [remarkCallouts, { foldable: true }], remarkHighlight, [remarkTimestamps, { chips: false }], remarkEmbeds]}
+                    rehypePlugins={[...NOTE_MATH_REHYPE, ...CODE_HIGHLIGHT]}
+                    urlTransform={markdownUrlTransform}
+                    components={{
+                        a: NoteLink,
+                        blockquote: Quote,
+                        div: NoteBlock,
+                        li: NoteItem,
+                        // By now markdownUrlTransform has already turned a local path into Tauri's asset URL, so `src`
+                        // is checked for that form (isLocalSrc), not run through localPathToSrc again. PDFs written as
+                        // ![Label](C:/path/to/file.pdf) end up here too: instead of a broken <img>, they render as a
+                        // clickable PDF chip that opens PdfViewerModal. Other local files (images etc.) show normally,
+                        // with an optional "Local Image File" badge in WYSIWYG Mode.
+                        img: ({ node: _node, src, alt, ...props }) => {
+                            // Detect a PDF by its extension in the asset URL or the original src value.
+                            const isPdf = /\.pdf($|\?)/i.test(src ?? '');
+                            if (isPdf && src) {
+                                const chipLabel = alt || 'PDF Document';
+                                return (
+                                    <span className="inline-flex my-3">
+                                        <button
+                                            type="button"
+                                            onClick={() => { setPdfSrc(src); setPdfLabel(chipLabel); }}
+                                            className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl border cursor-pointer select-none transition-all duration-150 group"
+                                            style={{
+                                                background: 'color-mix(in srgb, var(--k-accent, #e05c3a) 12%, transparent)',
+                                                borderColor: 'color-mix(in srgb, var(--k-accent, #e05c3a) 35%, transparent)',
+                                                color: 'var(--k-text-white, #fff)',
+                                            }}
+                                            title={`Open PDF: ${chipLabel}`}
+                                        >
+                                            <span
+                                                className="flex items-center justify-center w-8 h-8 rounded-lg flex-shrink-0 transition-colors duration-150"
+                                                style={{
+                                                    background: 'color-mix(in srgb, var(--k-accent, #e05c3a) 20%, transparent)',
+                                                    color: 'var(--k-accent, #e05c3a)',
+                                                }}
+                                            >
+                                                <FileText className="w-4 h-4" />
+                                            </span>
+                                            <span className="flex flex-col text-left leading-tight">
+                                                <span className="text-xs font-semibold truncate max-w-[240px]">{chipLabel}</span>
+                                                <span className="text-[10px] opacity-50 font-medium mt-0.5">PDF · Click to open</span>
+                                            </span>
+                                        </button>
+                                    </span>
+                                );
+                            }
+                            return (
+                                <span className="relative inline-block my-4">
+                                    <img src={src} alt={alt} {...props} className="block !my-0 rounded-xl border border-white/10" />
+                                    {localBadge && isLocalSrc(src) && (
+                                        <span
+                                            className="absolute bottom-2 right-2 px-3 py-1.5 rounded-md text-[10px] font-bold leading-none flex items-center gap-1.5 border select-none"
+                                            style={{
+                                                background: 'color-mix(in srgb, var(--k-bg, #000) 85%, transparent)',
+                                                color: 'var(--k-text-white, #fff)',
+                                                borderColor: 'color-mix(in srgb, var(--k-text-white, #fff) 15%, transparent)',
+                                            }}
+                                        >
+                                            <HardDrive className="w-3 h-3" />
+                                            Local Image File
+                                        </span>
+                                    )}
                                 </span>
-                            )}
-                        </span>
-                    ),
-                }}
-            >
-                {body}
-            </ReactMarkdown>
-        </div>
+                            );
+                        },
+                    }}
+                >
+                    {body}
+                </ReactMarkdown>
+            </div>
+        </>
     );
 }
 

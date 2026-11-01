@@ -287,7 +287,7 @@ export function LinkPicker() {
                     if (e.key === 'Escape') { e.preventDefault(); if (timing) setTiming(null); else close(); }
                     if (e.key === 'Enter' && !timing && choices[0] && document.activeElement === inputRef.current) { e.preventDefault(); choose(choices[0]); }
                 }}
-                className="bg-[#0f0f0f] border border-[#303030] rounded-2xl w-full max-w-2xl h-[70vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
+                className="bg-[#0f0f0f] border border-[#303030] rounded-2xl w-full max-w-4xl h-[70vh] flex flex-col overflow-hidden animate-in zoom-in-95 duration-150"
             >
                 <div className="px-5 py-3 border-b border-[#303030] flex items-center justify-between bg-[#141414]">
                     <h2 className="text-sm font-bold text-white">Link to</h2>

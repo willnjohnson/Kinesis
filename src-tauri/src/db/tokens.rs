@@ -6,7 +6,7 @@
 //! lookups get slower the further into the text they go, so the cost grows with the square of a
 //! transcript's length: fine for one transcript being saved, but minutes for a library of long ones.
 //! This makes one pass over the text instead. It reproduces the SQL's rules exactly, quirks included
-//! (a test compares the two): words are only found starting in the first 50,000 characters, `LOWER`
+//! (a test compares the two): words are only found starting in the first 300,000 characters, `LOWER`
 //! folds ASCII only, and only spaces, tabs and line breaks separate words.
 
 use std::collections::HashSet;
@@ -14,7 +14,7 @@ use std::collections::HashSet;
 use rusqlite::{params, Connection, OptionalExtension, Result};
 
 /// The SQL only looks for words that start within this many characters of the (normalized) text.
-const MAX_WORD_START: usize = 50_000;
+const MAX_WORD_START: usize = 300_000;
 
 /// Punctuation the SQL strips from every word.
 const STRIPPED: [char; 9] = [',', '!', '?', ';', '"', '\'', '(', ')', '/'];
@@ -148,7 +148,7 @@ mod tests {
         let stop = load_stop_words(&Connection::open(&db).unwrap());
         assert!(stop.contains("the"), "the default stop words are loaded");
 
-        let long_words: String = (0..12_000).map(|i| format!("word{} ", i % 4_000)).collect(); // well past 50,000 chars
+        let long_words: String = (0..12_000).map(|i| format!("word{} ", i % 4_000)).collect(); // well past 300,000 chars
         let cases: Vec<String> = vec![
             "The quick brown fox jumps over the lazy dog".into(),
             "Hello, world! It's a well-known (and odd) fact: \"quoted\" words; really?".into(),

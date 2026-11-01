@@ -67,7 +67,7 @@ function getWeekOfMonth(y: number, m: number, d: number): number {
 /** The placeholders a log's text can use, in the order they're listed where they're explained. */
 export const PLACEHOLDER_KEYS = [
     'weekday', 'weekdayShort', 'day', 'month', 'monthName', 'monthNameShort', 'year', 'yearShort',
-    'dayOfYear', 'weekOfYear', 'weekOfMonth', 'season', 'fiscalUSQuarter', 'fiscalUSYear', 'fiscalUSYearShort', 'observanceUSFederal', 'observanceChristian', 'totalDays', 'daysInMonth',
+    'dayOfYear', 'weekOfYear', 'weekOfMonth', 'season', 'fiscalUSQuarter', 'fiscalUSYear', 'fiscalUSYearShort', 'observanceUSFederal', 'totalDays', 'daysInMonth',
 ] as const;
 export type PlaceholderKey = typeof PLACEHOLDER_KEYS[number];
 
@@ -141,39 +141,6 @@ function getFederalUSObservance(y: number, m: number, d: number): string {
     return '';
 }
 
-/** Christian holidays (Western), including movable feasts based on Easter. */
-function getChristianObservance(y: number, m: number, d: number): string {
-    const iso = (yy: number, mm: number, dd: number) => `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-    const target = iso(y, m, d);
-    // Easter Sunday (Anonymous Gregorian algorithm)
-    const a = y % 19, b = Math.floor(y / 100), c = y % 100;
-    const dd = Math.floor(b / 4), e = b % 4;
-    const f = Math.floor((b + 8) / 25);
-    const g = Math.floor((b - f + 1) / 3);
-    const h = (19 * a + b - dd - g + 15) % 30;
-    const i = Math.floor(c / 4), k = c % 4;
-    const l = (32 + 2 * e + 2 * i - h - k) % 7;
-    const mm = Math.floor((a + 11 * h + 22 * l) / 451);
-    const month = Math.floor((h + l - 7 * mm + 114) / 31);
-    const day = ((h + l - 7 * mm + 114) % 31) + 1;
-    const easter = new Date(y, month - 1, day);
-    const addDays = (base: Date, n: number) => { const r = new Date(base); r.setDate(r.getDate() + n); return r; };
-    const fmt = (dt: Date) => iso(dt.getFullYear(), dt.getMonth() + 1, dt.getDate());
-    const checks: [string, string][] = [
-        ['Epiphany', iso(y, 1, 6)],
-        ['Ash Wednesday', fmt(addDays(easter, -46))],
-        ['Palm Sunday', fmt(addDays(easter, -7))],
-        ['Good Friday', fmt(addDays(easter, -2))],
-        ['Easter Sunday', fmt(easter)],
-        ['Ascension Day', fmt(addDays(easter, 39))],
-        ['Pentecost', fmt(addDays(easter, 49))],
-        ['All Saints\' Day', iso(y, 11, 1)],
-        ['Christmas Day', iso(y, 12, 25)],
-    ];
-    for (const [name, date] of checks) if (date === target) return name;
-    return '';
-}
-
 /** What each placeholder is on a day ("2026-10-19"): the weekday and month names are the system's language. */
 export function placeholderValues(iso: string): Record<PlaceholderKey, string> {
     const [y, m, d] = iso.split('-').map(Number);
@@ -197,7 +164,6 @@ export function placeholderValues(iso: string): Record<PlaceholderKey, string> {
         fiscalUSYear: `FY${getFiscalUSYear(y, m)}`,
         fiscalUSYearShort: `FY${String(getFiscalUSYear(y, m) % 100).padStart(2, '0')}`,
         observanceUSFederal: getFederalUSObservance(y, m, d),
-        observanceChristian: getChristianObservance(y, m, d),
         totalDays: String(n.totalDays),
         daysInMonth: String(n.daysInMonth),
     };
