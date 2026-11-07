@@ -16,6 +16,7 @@ import { fileNameFor, noteFile, workbookFiles, zipOf } from '../note-export';
 import { buildMomentNote, citationCount, noteSources } from '../notes';
 import { remarkCallouts } from '../remark-callouts';
 import { QA_ANSWER_CLASS, QA_QUESTION_CLASS, remarkQa } from '../remark-qa';
+import { remarkEmbeds } from '../remark-embeds';
 
 // Reads a tree's text back, a hard line break as a newline.
 type Node = { type: string; value?: string; children?: Node[]; data?: { hProperties?: { className?: string[] } } };
@@ -317,3 +318,29 @@ describe('note templates', () => {
         expect(isUntouchedTemplate('', '', BUILT_IN_TEMPLATES)).toBe(false);
     });
 });
+
+describe('local media paths with spaces', () => {
+    it('recovers local images and PDFs with spaces from plain text nodes', () => {
+        const body = 'Check: ![My PDF](file:///C:/Users/Name/My Documents/My File.pdf) and ![Photo](C:\\Users\\Name\\My Pictures\\Photo.png)';
+        const tree = parse(body);
+        remarkEmbeds()(tree as never);
+        const p = tree.children![0];
+        const images = (p.children ?? []).filter(c => c.type === 'image');
+        expect(images.length).toBe(2);
+        expect((images[0] as unknown as { url: string; alt: string }).url).toBe('file:///C:/Users/Name/My Documents/My File.pdf');
+        expect((images[0] as unknown as { url: string; alt: string }).alt).toBe('My PDF');
+        expect((images[1] as unknown as { url: string; alt: string }).url).toBe('C:\\Users\\Name\\My Pictures\\Photo.png');
+        expect((images[1] as unknown as { url: string; alt: string }).alt).toBe('Photo');
+    });
+
+    it('handles filenames with balanced parentheses and spaces', () => {
+        const body = '![Doc](file:///C:/Docs (2026)/Report (v1).pdf)';
+        const tree = parse(body);
+        remarkEmbeds()(tree as never);
+        const img = tree.children![0].children![0] as unknown as { type: string; url: string; alt: string };
+        expect(img.type).toBe('image');
+        expect(img.url).toBe('file:///C:/Docs (2026)/Report (v1).pdf');
+        expect(img.alt).toBe('Doc');
+    });
+});
+

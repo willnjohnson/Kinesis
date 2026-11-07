@@ -570,9 +570,17 @@ function NoteReading({ body, localBadge = false }: { body: string; localBadge?: 
                         // with an optional "Local Image File" badge in WYSIWYG Mode.
                         img: ({ node: _node, src, alt, ...props }) => {
                             // Detect a PDF by its extension in the asset URL or the original src value.
-                            const isPdf = /\.pdf($|\?)/i.test(src ?? '');
+                            const isPdf = /\.pdf($|[?#])/i.test(src ?? '');
                             if (isPdf && src) {
-                                const chipLabel = alt || 'PDF Document';
+                                const filename = (() => {
+                                    try {
+                                        const decoded = decodeURIComponent(src);
+                                        return decoded.split(/[/\\]/).pop()?.replace(/[?#].*$/, '') || '';
+                                    } catch {
+                                        return '';
+                                    }
+                                })();
+                                const chipLabel = alt || filename || 'PDF Document';
                                 return (
                                     <span className="inline-flex my-3">
                                         <button

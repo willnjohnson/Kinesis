@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ElementType, ReactNode } from 'react';
 import {
-    Bold, BookA, ChevronRight, ClipboardPaste, Code, Copy, GalleryVerticalEnd, Highlighter, Image as ImageIcon, Italic, Link, Link2, List, ListChecks,
+    Bold, BookA, ChevronRight, ClipboardPaste, Code, Copy, FolderOpen, GalleryVerticalEnd, Highlighter, Image as ImageIcon, Italic, Link, Link2, List, ListChecks,
     ListOrdered, MessageCircleQuestionMark, Minus, Quote, RemoveFormatting, Scissors, Sigma, Strikethrough, Table,
 } from 'lucide-react';
 import {
@@ -41,6 +41,25 @@ const act = (label: string, hint: string, Icon: ElementType, action: MarkdownAct
 });
 
 const LINK = act('Link', `${mod}K`, Link, 'link');
+// "Link Local" flyout — Image and PDF inserted with an OS-aware default path.
+// Built lazily (called when the row is used) so localMediaPaths() reflects the
+// actual runtime platform rather than whatever was current at module load time.
+const LINK_LOCAL: Row = {
+    label: 'Link Local',
+    hint: '',
+    Icon: FolderOpen,
+    run: (t) => applyMarkdownAction(t, 'localImage'),
+    more: [
+        {
+            ...act('Image', '', ImageIcon, 'localImage'),
+            color: '',
+        },
+        {
+            ...act('PDF', '', FolderOpen, 'localPdf'),
+            color: '',
+        },
+    ],
+};
 const LINK_TO = act('Link to...', `${mod}${shift}K`, Link2, 'linkToApp');
 const IMAGE = act('Image', `${mod}L`, ImageIcon, 'image');
 // Quote/Callout opens a panel of its kinds: the regular quote (single and multi), and the callouts (lib/remark-callouts.ts), each with the
@@ -172,7 +191,7 @@ function layoutFor(request: MarkdownMenuRequest & { textarea: HTMLTextAreaElemen
             groups: [
                 [QUOTE, BULLETS, NUMBERS, TASKS],
                 [TABLE, RULE, ...(note ? [QA, FLASHCARDS, MATH] : [])],
-                [LINK, LINK_TO, IMAGE],
+                [LINK, LINK_LOCAL, LINK_TO, IMAGE],
                 [PASTE],
             ],
         };
@@ -184,7 +203,7 @@ function layoutFor(request: MarkdownMenuRequest & { textarea: HTMLTextAreaElemen
     return {
         inline: true,
         groups: [
-            [LINK, LINK_TO, IMAGE],
+            [LINK, LINK_LOCAL, LINK_TO, IMAGE],
             [QUOTE, BULLETS, NUMBERS, TASKS, ...(note ? [QA, FLASHCARDS, MATH] : [])],
             ...(note && request.textarea.hasAttribute(NOTE_TERMS_ATTR) && selected.trim() ? [[MAKE_TERM]] : []),
             ...(stripMarkdownFormatting(selected) !== selected ? [[CLEAR]] : []),
@@ -411,6 +430,9 @@ export function MarkdownContextMenu() {
                     {row.more.map(sub => {
                         // A regular quote doesn't fold: with a collapsible style chosen, it's not on offer.
                         const off = styled && sign !== '' && !sub.callout;
+                        // Only reserve dot space when this flyout has at least one coloured item (Quote/Callout),
+                        // so colorless flyouts (e.g. Link Local) don't get a leading gap.
+                        const anyColored = row.more!.some(s => s.color);
                         return (
                             <button
                                 key={sub.label}
@@ -420,8 +442,8 @@ export function MarkdownContextMenu() {
                                 // only one, since the theme's own rule for text-gray-200 would win over a `disabled:` one).
                                 className={`${MENU_ROW} ${off ? 'text-gray-500' : 'text-gray-200'}`}
                             >
-                                {/* No dot for the regular quote (it has no color of its own); its place is kept, so the names line up. */}
-                                <span className="w-2 h-2 rounded-full shrink-0" style={sub.color ? { backgroundColor: sub.color } : undefined} />
+                                {/* Dot shown (or its place kept) only when this flyout uses colours. */}
+                                {anyColored && <span className="w-2 h-2 rounded-full shrink-0" style={sub.color ? { backgroundColor: sub.color } : undefined} />}
                                 <span className="flex-1 text-left">{sub.label}</span>
                             </button>
                         );

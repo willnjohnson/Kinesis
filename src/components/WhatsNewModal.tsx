@@ -1,8 +1,10 @@
 import { useState, type ReactNode } from 'react';
-import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Megaphone, ChevronLeft, ChevronRight, Check, Loader2, Wand2 } from 'lucide-react';
 import { WHATS_NEW_ENTRIES } from '../lib/whats-new';
+import { remarkEmbeds } from '../lib/remark-embeds';
+import { markdownUrlTransform } from '../lib/internal-links';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { linkChannelInfoFooters } from '../api';
 import { Modal } from './Modal';
@@ -126,8 +128,8 @@ export function WhatsNewModal({ onClose }: { onClose: () => void }) {
                 '[&_ul_ul]:mt-2 [&_ul_ul]:mb-0 [&_ul_ul_li]:my-1.5 [&_ul_ul_li]:text-gray-400',
             ].join(' ')}>
                 <ReactMarkdown
-                    remarkPlugins={[remarkGfm]}
-                    urlTransform={url => (url.startsWith('action:') ? url : defaultUrlTransform(url))}
+                    remarkPlugins={[remarkGfm, remarkEmbeds]}
+                    urlTransform={url => (url.startsWith('action:') ? url : markdownUrlTransform(url))}
                     components={{
                         a: ({ href, children }) => (href?.startsWith('action:')
                             ? <ActionButton name={href.slice('action:'.length)}>{children}</ActionButton>

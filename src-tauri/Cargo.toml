@@ -1,6 +1,6 @@
 [package]
 name = "kinesis"
-version = "0.5.8"
+version = "0.5.9"
 description = "A personal knowledge base for browsing videos, organizing notes, and tracking."
 authors = ["William N. Johnson"]
 license = "MIT"

@@ -7,8 +7,8 @@
 
   `![PDF Name](/home/name/Documents/file.pdf)`
 
-## Fixed
-- **Max Tokenization:** Increased max tokenization of transcripts from 50,000 characters to 300,000 characters.
+## Fixed (Further Updated in 0.5.9)
+- **Max Tokenization:** Tokenization now dynamically processes the full length of transcripts instead of using a fixed character cap.
 
 # Changelog (v0.5.7)
 

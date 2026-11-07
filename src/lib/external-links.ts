@@ -13,6 +13,7 @@ export function setExternalLinkGuard(fn: ExternalLinkGuard | null): () => void {
 /** True for http/https URLs — the only ones that get the warning dialog. Other schemes
  *  (e.g. "kinesis://") open straight through without confirmation. */
 export function isExternalUrl(url: string): boolean {
+    if (/^https?:\/\/asset\.localhost(?::\d+)?/i.test(url) || /^asset:\/\/localhost/i.test(url)) return false;
     return /^https?:\/\//i.test(url);
 }
 

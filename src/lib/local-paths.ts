@@ -9,9 +9,16 @@ const POSIX_PATH = /^\/(?!\/)/;            // /home/me/a.png, /Users/me/a.png (L
 export function localPathToSrc(raw: string): string | null {
     let p = raw.trim();
     if (/^file:\/\//i.test(p)) {
-        p = decodeURIComponent(p.replace(/^file:\/\/(localhost)?/i, ''));
+        p = p.replace(/^file:\/\/(localhost)?/i, '');
         if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1); // file:///C:/x -> C:/x
     }
+    try {
+        p = decodeURIComponent(p);
+    } catch {
+        // malformed percent-encoding: keep p
+    }
+    if (/^\/[A-Za-z]:/.test(p)) p = p.slice(1); // in case decode revealed /C:/
+
     if (WINDOWS_PATH.test(p) || UNC_PATH.test(p) || POSIX_PATH.test(p)) {
         return convertFileSrc(p);
     }
@@ -22,5 +29,5 @@ export function localPathToSrc(raw: string): string | null {
  *  (http://asset.localhost/... on Windows, asset://localhost/... on macOS and Linux). By the time a component's `img`
  *  sees `src`, markdownUrlTransform has already run, so the original path is gone and only this form is left. */
 export function isLocalSrc(src: string | undefined): boolean {
-    return !!src && /^(asset:\/\/localhost\/|https?:\/\/asset\.localhost\/)/i.test(src);
+    return !!src && /^(asset:\/\/localhost\/|https?:\/\/asset\.localhost(?::\d+)?\/)/i.test(src);
 }

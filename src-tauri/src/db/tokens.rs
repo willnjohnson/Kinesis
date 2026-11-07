@@ -5,16 +5,13 @@
 //! That SQL finds each word by asking SQLite for the character at position `n`, for every `n`. Those
 //! lookups get slower the further into the text they go, so the cost grows with the square of a
 //! transcript's length: fine for one transcript being saved, but minutes for a library of long ones.
-//! This makes one pass over the text instead. It reproduces the SQL's rules exactly, quirks included
-//! (a test compares the two): words are only found starting in the first 300,000 characters, `LOWER`
-//! folds ASCII only, and only spaces, tabs and line breaks separate words.
+//! This makes one pass over the text instead. It reproduces the SQL's rules, without the fixed character
+//! limit of the SQLite CTE: words across the full length of the transcript are tokenized dynamically,
+//! `LOWER` folds ASCII only, and only spaces, tabs and line breaks separate words.
 
 use std::collections::HashSet;
 
 use rusqlite::{params, Connection, OptionalExtension, Result};
-
-/// The SQL only looks for words that start within this many characters of the (normalized) text.
-const MAX_WORD_START: usize = 300_000;
 
 /// Punctuation the SQL strips from every word.
 const STRIPPED: [char; 9] = [',', '!', '?', ';', '"', '\'', '(', ')', '/'];
@@ -57,8 +54,9 @@ pub fn transcript_tokens(transcript: &str, stop_words: &HashSet<String>) -> Opti
 
     let mut seen: HashSet<String> = HashSet::new();
     let mut tokens: Vec<String> = Vec::new();
-    // `n` is the 1-based position of the space that precedes a word (as in the SQL).
-    let last = MAX_WORD_START.min(chars.len().saturating_sub(1));
+    // `n` is the 1-based position of the space that precedes a word. We dynamically scan
+    // the full length of the transcript rather than capping at an arbitrary fixed limit.
+    let last = chars.len().saturating_sub(1);
     for n in 1..=last {
         if chars[n - 1] != ' ' || chars[n] == ' ' {
             continue;

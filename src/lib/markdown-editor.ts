@@ -15,11 +15,47 @@ import {
  */
 
 export type MarkdownAction =
-    | 'bold' | 'italic' | 'strikethrough' | 'highlight' | 'code' | 'link' | 'image'
+    | 'bold' | 'italic' | 'strikethrough' | 'highlight' | 'code' | 'link' | 'image' | 'localImage' | 'localPdf'
     | 'linkToApp' | 'blockquote' | 'blockquoteSingle' | 'blockquoteMulti' | 'bulletList' | 'numberedList' | 'taskList' | 'table' | 'horizontalRule'
     | 'clearFormatting' | 'questionAnswer' | 'linkFlashcards' | 'makeTerm'
     | 'calloutNote' | 'calloutTip' | 'calloutImportant' | 'calloutWarning' | 'calloutCaution'
     | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+
+// Resolved once at startup from Tauri's path API; falls back to '<user>' in
+// non-Tauri environments (tests, Storybook, etc.).
+let _cachedHome: string | null = null;
+(async () => {
+    try {
+        const { homeDir } = await import('@tauri-apps/api/path');
+        const home = await homeDir();
+        // Normalise backslashes so the placeholder path is always forward-slash.
+        _cachedHome = home.replace(/\\/g, '/').replace(/\/$/, '');
+    } catch {
+        // Not running inside Tauri — keep _cachedHome as null.
+    }
+})();
+
+export function localMediaPaths(): { pdf: string; image: string } {
+    const isWindows = typeof navigator !== 'undefined' && (/Win/i.test(navigator.platform) || /Windows/i.test(navigator.userAgent));
+    const isMac = typeof navigator !== 'undefined' && (/Mac/i.test(navigator.platform) || /Macintosh/i.test(navigator.userAgent));
+
+    if (_cachedHome) {
+        // Use the actual resolved home directory.
+        const docs = `${_cachedHome}/Documents`;
+        return { pdf: `${docs}/example.pdf`, image: `${docs}/example.png` };
+    }
+
+    // Tauri hasn't resolved yet (or isn't available) — use a typed placeholder.
+    const user = '<user>';
+    if (isWindows) {
+        return { pdf: `C:/Users/${user}/Documents/example.pdf`, image: `C:/Users/${user}/Documents/example.png` };
+    }
+    if (isMac) {
+        return { pdf: `/Users/${user}/Documents/example.pdf`, image: `/Users/${user}/Documents/example.png` };
+    }
+    return { pdf: `/home/${user}/Documents/example.pdf`, image: `/home/${user}/Documents/example.png` };
+}
+
 
 const patterns: Record<string, { prefix: string; suffix: string; detect?: RegExp; defaultText?: string }> = {
     bold: { prefix: '**', suffix: '**', detect: /^\*\*(.*)\*\*$/s },
@@ -38,8 +74,15 @@ function wrapSelection(target: HTMLTextAreaElement, type: string) {
     const start = target.selectionStart;
     const end = target.selectionEnd;
     const selectedText = target.value.substring(start, end);
-    const { prefix, suffix, detect, defaultText } = patterns[type];
-    const isLink = type === 'link' || type === 'image';
+    const media = localMediaPaths();
+    const pattern = type === 'localImage'
+        ? { prefix: '![', suffix: `](${media.image})`, defaultText: 'Image Title' }
+        : type === 'localPdf'
+        ? { prefix: '![', suffix: `](${media.pdf})`, defaultText: 'PDF Title' }
+        : patterns[type];
+    if (!pattern) return;
+    const { prefix, suffix, detect, defaultText } = pattern;
+    const isLink = type === 'link' || type === 'image' || type === 'localImage' || type === 'localPdf';
 
     let replacement: string;
     let newSelectionStart: number;
@@ -570,7 +613,7 @@ export function applyMarkdownAction(target: HTMLTextAreaElement, action: Markdow
         'blockquote', 'blockquoteSingle', 'blockquoteMulti',
         'bulletList', 'numberedList', 'taskList',
         'calloutNote', 'calloutTip', 'calloutImportant', 'calloutWarning', 'calloutCaution',
-        'questionAnswer', 'linkFlashcards', 'link', 'linkToApp', 'image',
+        'questionAnswer', 'linkFlashcards', 'link', 'linkToApp', 'image', 'localImage', 'localPdf',
     ];
 
     if (pad && needsSpacingOnEmptyLine.includes(action)) {
@@ -585,7 +628,7 @@ export function applyMarkdownAction(target: HTMLTextAreaElement, action: Markdow
             const at = padAtCaret(target, pad);
             requestLinkPicker({ textarea: target, start: at, end: at, tab: 'flashcards' });
             return;
-        } else if (action === 'link' || action === 'image') {
+        } else if (action === 'link' || action === 'image' || action === 'localImage' || action === 'localPdf') {
             padAtCaret(target, pad);
             wrapSelection(target, action);
             return;

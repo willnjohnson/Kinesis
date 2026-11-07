@@ -1,4 +1,4 @@
-import type { Link, Paragraph, PhrasingContent, Root, RootContent } from 'mdast';
+import type { Image, Link, Paragraph, PhrasingContent, Root, RootContent } from 'mdast';
 
 /**
  * Remark plugin: a video or playlist link on a line of its own shows as a card (MarkdownLink.tsx draws it), the way a
@@ -93,6 +93,76 @@ function markChannelInfo(paragraph: Paragraph) {
     });
 }
 
+const IS_LOCAL_OR_MEDIA = /^(?:file:\/\/\/?|[A-Za-z]:[\\/]|\\\\|\/(?!\/)|https?:\/\/)/i;
+const MEDIA_EXTENSIONS = /\.(pdf|png|jpe?g|gif|webp|bmp|svg|ico|avif|tiff?)$/i;
+
+/** CommonMark does not parse destinations with spaces inside `(...)` unless wrapped in `<...>`.
+ *  This recovers local file paths and media links with spaces from plain text nodes, creating
+ *  proper image and link nodes with support for balanced parentheses. */
+export function transformLocalMedia(parent: Root | RootContent) {
+    if (!('children' in parent) || !Array.isArray(parent.children)) return;
+    const next: RootContent[] = [];
+    for (const child of parent.children as RootContent[]) {
+        if (child.type === 'text' && child.value && child.value.includes('](')) {
+            const str = child.value;
+            const openerRegex = /(!?)\[([^\]]*)\]\(/g;
+            let match: RegExpExecArray | null;
+            let lastIndex = 0;
+            let foundAny = false;
+
+            while ((match = openerRegex.exec(str)) !== null) {
+                const isImg = match[1] === '!';
+                const label = match[2];
+                const destStart = openerRegex.lastIndex;
+
+                let depth = 1;
+                let i = destStart;
+                while (i < str.length && depth > 0) {
+                    if (str[i] === '(') depth++;
+                    else if (str[i] === ')') depth--;
+                    else if (str[i] === '\n' || str[i] === '\r') break;
+                    i++;
+                }
+
+                if (depth === 0) {
+                    let dest = str.slice(destStart, i - 1).trim();
+                    if (dest.startsWith('<') && dest.endsWith('>')) {
+                        dest = dest.slice(1, -1).trim();
+                    }
+                    if (IS_LOCAL_OR_MEDIA.test(dest) || MEDIA_EXTENSIONS.test(dest)) {
+                        foundAny = true;
+                        const matchStart = match.index;
+                        if (matchStart > lastIndex) {
+                            next.push({ type: 'text', value: str.slice(lastIndex, matchStart) } as RootContent);
+                        }
+                        if (isImg) {
+                            next.push({ type: 'image', alt: label, url: dest, title: null } as Image as RootContent);
+                        } else {
+                            next.push({ type: 'link', url: dest, title: null, children: [{ type: 'text', value: label }] } as Link as RootContent);
+                        }
+                        lastIndex = i;
+                        openerRegex.lastIndex = i;
+                    }
+                }
+            }
+
+            if (foundAny) {
+                if (lastIndex < str.length) {
+                    next.push({ type: 'text', value: str.slice(lastIndex) } as RootContent);
+                }
+            } else {
+                next.push(child);
+            }
+        } else {
+            if ('children' in child && Array.isArray((child as Root | RootContent).children)) {
+                transformLocalMedia(child as RootContent);
+            }
+            next.push(child);
+        }
+    }
+    (parent as { children: RootContent[] }).children = next;
+}
+
 function transform(parent: Root | RootContent) {
     if (!('children' in parent)) return;
     const next: RootContent[] = [];
@@ -108,5 +178,8 @@ function transform(parent: Root | RootContent) {
 }
 
 export function remarkEmbeds() {
-    return (tree: Root) => transform(tree);
+    return (tree: Root) => {
+        transformLocalMedia(tree);
+        transform(tree);
+    };
 }
