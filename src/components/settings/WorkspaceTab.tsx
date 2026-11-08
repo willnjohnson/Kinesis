@@ -151,7 +151,7 @@ const NAME_GROUPS: { key: LabelKey; subs?: { key: LabelKey; title: string }[] }[
     { key: 'aliasGlossary' },
     { key: 'aliasBiography', subs: [{ key: 'aliasBiographyItem', title: 'One entry' }] },
     { key: 'aliasCalendar' },
-    { key: 'aliasNotes' },
+    { key: 'aliasNotes', subs: [{ key: 'aliasWorkbook', title: 'Workbook' }] },
     { key: 'aliasLogs' },
     {
         key: 'aliasDriveName',

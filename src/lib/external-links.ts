@@ -1,4 +1,6 @@
+import { openPath } from "@tauri-apps/plugin-opener";
 import { openExternalUrl } from "../api";
+import { isLocalSrc, localSrcToPath } from "./local-paths";
 
 type ExternalLinkGuard = (url: string, title: string) => void;
 
@@ -11,15 +13,24 @@ export function setExternalLinkGuard(fn: ExternalLinkGuard | null): () => void {
 }
 
 /** True for http/https URLs — the only ones that get the warning dialog. Other schemes
- *  (e.g. "kinesis://") open straight through without confirmation. */
+ *  (e.g. "kinesis://") and local paths / asset URLs open straight through without confirmation. */
 export function isExternalUrl(url: string): boolean {
-    if (/^https?:\/\/asset\.localhost(?::\d+)?/i.test(url) || /^asset:\/\/localhost/i.test(url)) return false;
+    if (isLocalSrc(url) || localSrcToPath(url) !== null) return false;
     return /^https?:\/\//i.test(url);
 }
 
 /** Opens `url`, asking first if it's an external website and a guard has been registered.
+ *  Local files and asset URLs are opened directly via the OS default handler (openPath).
  *  Non-http URLs (like kinesis://) and un-guarded calls skip the prompt and open directly. */
 export function openExternalUrlGuarded(url: string, title?: string): void {
+    const local = localSrcToPath(url);
+    if (local) {
+        void openPath(local).catch(() => {
+            void openExternalUrl(url);
+        });
+        return;
+    }
     if (!isExternalUrl(url)) { void openExternalUrl(url); return; }
     if (guard) { guard(url, title ?? url); } else { void openExternalUrl(url); }
 }
+

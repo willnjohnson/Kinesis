@@ -17,6 +17,7 @@ export const LABEL_DEFS = [
     { key: 'aliasSequence', default: 'Sequence', max: 18, title: 'Sequence', hint: 'e.g. Playlist.' },
     { key: 'aliasCalendar', default: 'Calendar', max: 18, title: 'Calendar', hint: 'The section name, e.g. Schedule.' },
     { key: 'aliasNotes', default: 'Notes', max: 18, title: 'Notes', hint: 'The section name, e.g. Journal.' },
+    { key: 'aliasWorkbook', default: 'Workbook', max: 18, title: 'Workbook', hint: 'Notes in an order, e.g. Notebook.' },
     { key: 'aliasLogs', default: 'Logs', max: 18, title: 'Logs', hint: 'The section name, e.g. Tracker.' },
 ] as const;
 
@@ -30,6 +31,9 @@ export const DEFAULT_LABELS = Object.fromEntries(LABEL_DEFS.map(d => [d.key, d.d
 export function workspaceFileStem(name: string): string {
     return name.trim().replace(/ +/g, '_');
 }
+
+/** A name's plural, as the workspace shows it: the name with an "s" after it ("Notebook" -> "Notebooks"). */
+export const plural = (name: string) => `${name}s`;
 
 export const MAX_WORKSPACE_NAME_LEN = 64;
 export const MAX_ALIAS_LEN = 18;

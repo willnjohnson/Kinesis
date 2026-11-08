@@ -51,6 +51,7 @@ import { errorText } from '../lib/error-text';
 import { Segmented } from './ui/Segmented';
 import { isLocalSrc } from '../lib/local-paths';
 import { Modal } from './Modal';
+import { plural } from '../lib/workspace';
 
 /** The page width (px) under which the note's tools are drawn as icons alone. */
 const COMPACT_TOOLS_BELOW = 660;
@@ -983,6 +984,9 @@ function AddToCalendar({ noteId, compact = false, onDone }: { noteId: string; /*
 /** Puts the open note into workbooks, or takes it out: each workbook listed with a tick when the note is in it. A
  *  personal note isn't taken into a shared workbook (the message says to share the note first). */
 function AddToWorkbook({ noteId, books, compact = false, onNotify }: { noteId: string; books: Workbook[]; compact?: boolean; onNotify: (n: NotificationContent) => void }) {
+    const { labels } = useWorkspace();
+    const one = labels.aliasWorkbook;
+    const many = plural(one);
     const inAny = books.some(b => b.noteIds.includes(noteId));
     return (
         <Dropdown
@@ -992,15 +996,15 @@ function AddToWorkbook({ noteId, books, compact = false, onNotify }: { noteId: s
                 <button
                     type="button"
                     onClick={toggle}
-                    title="Put this note in a workbook (notes in an order, read a page at a time), or take it out"
+                    title={`Put this note in one of your ${many.toLowerCase()} (notes in an order, read a page at a time), or take it out`}
                     className={`flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[11px] font-semibold hover:text-white hover:bg-[#272727] transition-colors cursor-pointer ${inAny ? 'text-gray-200' : 'text-gray-400'}`}
                 >
-                    <BookOpenText className="w-3.5 h-3.5" /> {!compact && 'Add to Workbook'}
+                    <BookOpenText className="w-3.5 h-3.5" /> {!compact && `Add to ${one}`}
                 </button>
             )}
         >
             {() => books.length === 0
-                ? <p className="px-4 py-2 text-xs text-gray-500 leading-relaxed">No workbooks yet. Make one under Workbooks, in the list on the left.</p>
+                ? <p className="px-4 py-2 text-xs text-gray-500 leading-relaxed">No {many.toLowerCase()} yet. Make one under {many}, in the list on the left.</p>
                 : books.map(b => {
                     const has = b.noteIds.includes(noteId);
                     return (
@@ -1569,11 +1573,11 @@ export function NotesView({ searchQuery, panelOpen, openNoteId, onOpenNote, onNo
         return [
             { label: 'Open', icon: NotebookPen, onClick: () => onOpenNote(note.id) },
             {
-                label: 'Add to Workbook',
+                label: `Add to ${labels.aliasWorkbook}`,
                 icon: BookOpenText,
                 onClick: () => {},
                 submenu: books.length === 0
-                    ? [{ label: 'No workbooks yet', disabled: true, onClick: () => {} }]
+                    ? [{ label: `No ${plural(labels.aliasWorkbook).toLowerCase()} yet`, disabled: true, onClick: () => {} }]
                     : books.map(b => {
                         const has = b.noteIds.includes(note.id);
                         return {
@@ -1728,12 +1732,12 @@ export function NotesView({ searchQuery, panelOpen, openNoteId, onOpenNote, onNo
             {panelOpen && (
             <div className="w-72 min-w-52 shrink h-full flex flex-col">
                 <div className="flex items-center gap-2 min-h-9 mb-3 px-1">
-                    <h2 className="flex-1 min-w-0 truncate text-xl font-bold text-white">{panelTab === 'workbooks' ? 'Workbooks' : labels.aliasNotes}</h2>
+                    <h2 className="flex-1 min-w-0 truncate text-xl font-bold text-white">{panelTab === 'workbooks' ? plural(labels.aliasWorkbook) : labels.aliasNotes}</h2>
                     <Segmented
                         value={panelTab}
                         onPick={setPanelTab}
                         options={[
-                            { value: 'workbooks' as const, label: '', icon: BookOpenText, title: 'Workbooks: Notes in an order, read a page at a time' },
+                            { value: 'workbooks' as const, label: '', icon: BookOpenText, title: `${plural(labels.aliasWorkbook)}: Notes in an order, read a page at a time` },
                             { value: 'notes' as const, label: '', icon: NotebookPen, title: `${labels.aliasNotes}: Every note` },
                         ]}
                     />

@@ -30,6 +30,9 @@ import type { NotificationContent } from './Notification';
 const OPEN_KEY = 'kinesis.logs.open';
 const NO_WORDS: string[] = [];
 
+/** When a log is taken to today, how many earlier days are kept in view above today's row. */
+const DAYS_ABOVE_TODAY = 3;
+
 /** A date as a log shows it: "Sat, Oct 10, 2026". */
 function niceDate(iso: string): string {
     const [y, m, d] = iso.split('-').map(Number);
@@ -179,7 +182,8 @@ function SheetRow({ logId, date, dateFormat, customPattern, entry, template, tod
     const isToday = date === today;
     const later = date > today;
     return (
-        <div ref={rowRef} {...(isToday ? { 'data-today': '' } : {})} onBlur={e => void leave(e)} className={`group ${COLUMNS} border-b border-[#222] divide-x divide-[#222] ${isToday ? 'bg-[var(--k-accent)]/[0.06]' : ''}`}>
+        // data-date: lets "Today" find the row a few days before today's (toToday).
+        <div ref={rowRef} data-date={date} {...(isToday ? { 'data-today': '' } : {})} onBlur={e => void leave(e)} className={`group ${COLUMNS} border-b border-[#222] divide-x divide-[#222] ${isToday ? 'bg-[var(--k-accent)]/[0.06]' : ''}`}>
             <div className={`px-3 py-2 text-sm tabular-nums select-none whitespace-nowrap overflow-hidden text-ellipsis ${isToday ? 'text-white font-semibold' : later ? 'text-gray-600' : 'text-gray-400'}`} title={isToday ? 'Today' : undefined}>
                 {showDate ? formatLogDate(date, dateFormat, customPattern) : ''}
             </div>
@@ -417,10 +421,10 @@ function EntryTemplateModal({ log, onClose, onSave }: {
  * dimmed, so nobody has to open a log to find out whether there's anything in it. The open log is a sheet: a row a
  * day, the oldest first, with the days already there (thirty before today and thirty after, and more either way on
  * request) and a title and a description to type into. There's nothing to add: writing in a day's row is the entry.
- * Today brings today's row back into view. The header's search bar filters the sheet to the rows whose description
- * has what's typed, or with a facet, whose entry (`entry_search:`, !e) or date (`date_search:`, !r) does; and
- * `title_search:` (!n) narrows the list of logs by title instead. A log is renamed by typing over its name. Logs are the
- * reader's own (never exported or synced).
+ * Today brings today's row back into view, with the last few days above it. The header's search bar filters the sheet
+ * to the rows whose description has what's typed, or with a facet, whose entry (`entry_search:`, !e) or date
+ * (`date_search:`, !r) does; and `title_search:` (!n) narrows the list of logs by title instead. A log is renamed by
+ * typing over its name. Logs are the reader's own (never exported or synced).
  *
  * A row's middle column is its Entry on screen and `title` in the data (a "title" here would be taken for the log's).
  *
@@ -453,11 +457,25 @@ export function LogsView({ searchQuery, onNotify, displaySettings, customThemes 
     const [back, setBack] = useState(30);
     const [ahead, setAhead] = useState(30);
     const sheetRef = useRef<HTMLDivElement>(null);
-    const toToday = useCallback(() => {
-        sheetRef.current?.querySelector('[data-today]')?.scrollIntoView({ block: 'center' });
-    }, []);
-    // The pane the sheet scrolls in: Go to Top and Bottom take it to the sheet's first and last rows.
+    // The pane the sheet scrolls in, and the bar that stays at its top while it does.
     const paneRef = useRef<HTMLDivElement>(null);
+    const headerRef = useRef<HTMLDivElement>(null);
+    // Takes the sheet to today: the day DAYS_ABOVE_TODAY before today goes at the top, just under the sticky bar, so
+    // the last few days show above today's row and the rest of the sheet below it. A filtered sheet may not hold that
+    // day: it then goes to today's own row (or nowhere, if that isn't there either).
+    const toToday = useCallback(() => {
+        const sheet = sheetRef.current;
+        const pane = paneRef.current;
+        if (!sheet || !pane) return;
+        const target =
+            sheet.querySelector(`[data-date="${addDays(calendarToday(), -DAYS_ABOVE_TODAY)}"]`)
+            ?? sheet.querySelector('[data-today]');
+        if (!target) return;
+        const headerHeight = headerRef.current?.offsetHeight ?? 0;
+        const top = target.getBoundingClientRect().top - pane.getBoundingClientRect().top + pane.scrollTop - headerHeight;
+        pane.scrollTo({ top: Math.max(0, top) });
+    }, []);
+    // Go to Top and Bottom take the pane to the sheet's first and last rows.
     const toEnd = (bottom: boolean) => paneRef.current?.scrollTo({ top: bottom ? paneRef.current.scrollHeight : 0 });
     const nameRef = useRef<HTMLInputElement>(null);
     // The open log's column widths: dragged by the grips between the headings, and kept for that log. Null: the usual.
@@ -730,7 +748,7 @@ export function LogsView({ searchQuery, onNotify, displaySettings, customThemes 
                 ) : (
                     <div className="px-2">
                         {/* Stays at the top while the sheet scrolls under it: the name, Today and delete are always in reach. */}
-                        <div className="sticky top-0 z-20 bg-[#0f0f0f] flex items-center gap-2 pt-1 pb-3 border-b border-[#272727]">
+                        <div ref={headerRef} className="sticky top-0 z-20 bg-[#0f0f0f] flex items-center gap-2 pt-1 pb-3 border-b border-[#272727]">
                             {/* The log's name, typed over to rename it (as a note's title is): saved on Enter or on leaving
                                 it, and put back as it was on Esc or when left empty. */}
                             <input
@@ -752,7 +770,7 @@ export function LogsView({ searchQuery, onNotify, displaySettings, customThemes 
                                 }}
                                 className="flex-1 min-w-[6rem] truncate bg-transparent outline-none text-3xl font-bold text-white placeholder-gray-600"
                             />
-                            <button onClick={toToday} className="shrink-0 flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[11px] font-semibold whitespace-nowrap text-gray-400 hover:text-white hover:bg-[#272727] transition-colors cursor-pointer" title="Bring today's row into view">
+                            <button onClick={toToday} className="shrink-0 flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[11px] font-semibold whitespace-nowrap text-gray-400 hover:text-white hover:bg-[#272727] transition-colors cursor-pointer" title="Bring today's row into view, with the last few days above it">
                                 <CalendarDays className="w-3.5 h-3.5" /> Today
                             </button>
                             <span className="shrink-0 flex items-center gap-0.5 text-[11px] font-semibold text-gray-500">

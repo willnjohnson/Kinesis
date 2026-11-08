@@ -17,6 +17,7 @@ crate-type = ["rlib", "cdylib"]
 [profile.release]
 opt-level = 2
 lto = "off"
+codegen-units = 8
 
 # Windows only: the tray icon (its Linux backend would need extra system libraries to build) and clipboard access for
 # the tray's quick-save popup.

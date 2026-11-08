@@ -5,6 +5,7 @@ import {
     type CalendarTrackSummary, type Note, type Workbook,
 } from '../api';
 import { useWorkspace } from '../hooks/useWorkspace';
+import { plural } from '../lib/workspace';
 import { handlePlainContextMenu } from '../lib/markdown-editor';
 import { exportNote, exportWorkbook } from '../lib/note-export';
 import { noteDisplayTitle } from '../lib/notes';
@@ -47,6 +48,12 @@ export function WorkbooksPanel({ books, notes, searchQuery, openBookId, openNote
     const book = books.find(b => b.id === openBookId) ?? null;
     const [naming, setNaming] = useState<{ id: string | null; text: string } | null>(null);
     const { labels } = useWorkspace();
+    // What this workspace calls a workbook: the name as it is, in lower case for the middle of a sentence, and the
+    // plural of each.
+    const one = labels.aliasWorkbook;
+    const lone = one.toLowerCase();
+    const many = plural(one);
+    const lmany = many.toLowerCase();
     const [toDelete, setToDelete] = useState<Workbook | null>(null);
     // The right-click menu: for a workbook in the list, or for a page (a note, by its place) of the open one.
     const [menu, setMenu] = useState<{ x: number; y: number; book: Workbook; page: number | null } | null>(null);
@@ -97,13 +104,13 @@ ${n.body}`).includes(q);
             onBlur={() => void saveName()}
             onContextMenu={handlePlainContextMenu}
             maxLength={120}
-            placeholder="Name the workbook"
+            placeholder={`Name the ${lone}`}
             className={INPUT}
         />
     );
     const confirmDelete = toDelete && (
         <ConfirmDialog
-            message={`Delete the workbook "${toDelete.title}"? Its ${toDelete.noteIds.length === 1 ? 'note stays' : 'notes stay'}: Only the workbook goes, and links to it become plain words.`}
+            message={`Delete the ${lone} "${toDelete.title}"? Its ${toDelete.noteIds.length === 1 ? 'note stays' : 'notes stay'}: Only the ${lone} goes, and links to it become plain words.`}
             onConfirm={() => {
                 const gone = toDelete;
                 setToDelete(null);
@@ -132,13 +139,13 @@ ${n.body}`).includes(q);
         };
         return (
             <ConfirmDialog
-                title={toShared ? 'Share This Workbook?' : 'Make This Workbook Personal?'}
+                title={toShared ? `Share This ${one}?` : `Make This ${one} Personal?`}
                 confirmLabel={toShared ? 'Share All' : 'Make All Personal'}
                 message={toShared
-                    ? `Sharing "${b.title}" shares its notes too${moving.length > 0 ? `: ${count} that ${moving.length === 1 ? 'is' : 'are'} personal now will become shared` : ' (they already are)'}. Shared notes and workbooks travel with the workspace: Anyone you hand it to (a Kinpak) gets them.
+                    ? `Sharing "${b.title}" shares its notes too${moving.length > 0 ? `: ${count} that ${moving.length === 1 ? 'is' : 'are'} personal now will become shared` : ' (they already are)'}. Shared notes and ${lmany} travel with the workspace: Anyone you hand it to (a Kinpak) gets them.
 
 You can make them personal again later.`
-                    : `Making "${b.title}" personal makes its notes personal too${moving.length > 0 ? `: ${count} will stop being shared` : ''}. A note that's also in another shared workbook will drop out of that one.
+                    : `Making "${b.title}" personal makes its notes personal too${moving.length > 0 ? `: ${count} will stop being shared` : ''}. A note that's also in another shared ${lone} will drop out of that one.
 
 You can share them again later.`}
                 onConfirm={() => void run()}
@@ -177,7 +184,7 @@ You can share them again later.`}
                             .catch(e => onNotify({ message: `Couldn't export the note: ${errorText(e)}`, type: 'error' }));
                     },
                 }] : []),
-                ...(canChange(b) ? [{ label: 'Take Out of Workbook', icon: X, divider: true, onClick: () => { removeNoteFromWorkbook(b.id, noteId).catch(failed); } }] : []),
+                ...(canChange(b) ? [{ label: `Take Out of ${one}`, icon: X, divider: true, onClick: () => { removeNoteFromWorkbook(b.id, noteId).catch(failed); } }] : []),
             ];
         }
         // Its notes that are there to write (one that's gone isn't).
@@ -189,14 +196,14 @@ You can share them again later.`}
             ...(tracks ? [{ label: calendar, icon: CalendarPlus, disabled: b.noteIds.length === 0, onClick: () => {}, submenu: b.noteIds.length === 0 ? undefined : toTracks(id => addCalendarWorkbook(id, b.id).then(steps)) }] : []),
             // A ZIP of its notes as Markdown files, numbered in its order (lib/note-export.ts).
             {
-                label: 'Export Workbook as ZIP', icon: FileArchive, divider: true, disabled: held === 0,
+                label: `Export ${one} as ZIP`, icon: FileArchive, divider: true, disabled: held === 0,
                 onClick: () => {
                     exportWorkbook(b, notes)
                         .then(path => { if (path) onNotify({ message: `Saved "${b.title}" (${held} ${held === 1 ? 'note' : 'notes'}) to ${path}`, type: 'success' }); })
-                        .catch(e => onNotify({ message: `Couldn't export the workbook: ${errorText(e)}`, type: 'error' }));
+                        .catch(e => onNotify({ message: `Couldn't export the ${lone}: ${errorText(e)}`, type: 'error' }));
                 },
             },
-            { label: 'Delete Workbook', icon: Trash2, danger: true, divider: true, disabled: !canChange(b), onClick: () => setToDelete(b) },
+            { label: `Delete ${one}`, icon: Trash2, danger: true, divider: true, disabled: !canChange(b), onClick: () => setToDelete(b) },
         ];
     };
     const menuBox = menu && <ContextMenu x={menu.x} y={menu.y} items={menuItems(menu.book, menu.page)} onClose={() => setMenu(null)} />;
@@ -206,9 +213,9 @@ You can share them again later.`}
             <>
                 <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-[#121212] rounded-xl border border-[#272727] p-1.5 mb-2">
                     {books.length === 0 && !naming ? (
-                        <p className="px-3 py-3 text-xs text-gray-500 leading-relaxed">No workbooks yet. A workbook puts notes in an order of your choosing, to read through a page at a time.</p>
+                        <p className="px-3 py-3 text-xs text-gray-500 leading-relaxed">No {lmany} yet. {many} put notes in an order of your choosing, to read through a page at a time.</p>
                     ) : shownBooks.length === 0 && !naming ? (
-                        <p className="px-3 py-3 text-xs text-gray-500 leading-relaxed">No workbooks match your search.</p>
+                        <p className="px-3 py-3 text-xs text-gray-500 leading-relaxed">No {lmany} match your search.</p>
                     ) : shownBooks.map(b => {
                         const Mark = b.shared ? Users : User;
                         if (naming?.id === b.id) return <div key={b.id} className="p-1">{nameBox}</div>;
@@ -235,9 +242,9 @@ You can share them again later.`}
                     <button
                         onClick={() => setNaming({ id: null, text: '' })}
                         className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-lg border text-xs font-bold transition-all cursor-pointer bg-[#121212] border-[#404040] text-gray-400 hover:text-white hover:border-[#505050]"
-                        title="Start a workbook (personal: Only you have it, until you share it)"
+                        title={`Start a new ${lone} (personal: Only you have it, until you share it)`}
                     >
-                        <Plus className="w-3.5 h-3.5" /> New Workbook
+                        <Plus className="w-3.5 h-3.5" /> New {one}
                     </button>
                 </div>
                 {confirmDelete}
@@ -280,7 +287,7 @@ You can share them again later.`}
         <>
             <div className="shrink-0 mb-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#888888] min-w-0">
-                    <button type="button" onClick={() => onOpenBook(null)} className="hover:text-white transition-colors cursor-pointer shrink-0">Workbooks</button>
+                    <button type="button" onClick={() => onOpenBook(null)} className="hover:text-white transition-colors cursor-pointer shrink-0">{many}</button>
                     <span className="shrink-0">/</span>
                     {!naming?.id ? (
                         <span className="min-w-0 truncate text-white" title={book.title}>{book.title}</span>
@@ -289,8 +296,8 @@ You can share them again later.`}
                     )}
                     {!naming?.id && editable && (
                         <>
-                            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setNaming({ id: book.id, text: book.title })} className={`${ICON_BUTTON} shrink-0`} title="Rename this workbook"><Pencil className="w-3.5 h-3.5" /></button>
-                            <button type="button" onClick={() => setToDelete(book)} className={`${ICON_BUTTON} hover:text-red-400`} title="Delete this workbook (its notes stay)"><Trash2 className="w-3.5 h-3.5" /></button>
+                            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => setNaming({ id: book.id, text: book.title })} className={`${ICON_BUTTON} shrink-0`} title={`Rename this ${lone}`}><Pencil className="w-3.5 h-3.5" /></button>
+                            <button type="button" onClick={() => setToDelete(book)} className={`${ICON_BUTTON} hover:text-red-400`} title={`Delete this ${lone} (its notes stay)`}><Trash2 className="w-3.5 h-3.5" /></button>
                         </>
                     )}
                 </div>
@@ -299,7 +306,7 @@ You can share them again later.`}
                     type="button"
                     disabled={!canShare}
                     onClick={() => askShare(book)}
-                    title={!canShare ? (book.shared ? "A shared workbook: This workspace doesn't let you change shared ones" : 'Personal: Only you have it')
+                    title={!canShare ? (book.shared ? `A shared ${lone}: This workspace doesn't let you change shared ones` : 'Personal: Only you have it')
                         : book.shared ? 'Shared: It travels with the workspace, and holds shared notes only. Click to make it, and its notes, personal again'
                         : 'Personal: Only you have it. Click to share it, and its notes with it'}
                     className="mt-1.5 flex items-center gap-1.5 px-2 py-1 rounded-md border border-[#333] text-[11px] font-semibold text-gray-300 hover:text-white hover:border-[#505050] transition-colors cursor-pointer disabled:cursor-default disabled:hover:text-gray-300 disabled:hover:border-[#333]"
@@ -310,7 +317,7 @@ You can share them again later.`}
             </div>
             <div ref={listRef} className={`flex-1 min-h-0 overflow-y-auto custom-scrollbar bg-[#121212] rounded-xl border border-[#272727] p-1.5 mb-2 ${drag ? 'select-none cursor-grabbing' : ''}`}>
                 {book.noteIds.length === 0 ? (
-                    <p className="px-3 py-3 text-xs text-gray-500 leading-relaxed">Nothing in it yet. Open a note and use <span className="text-gray-300">Add to Workbook</span> on its page.</p>
+                    <p className="px-3 py-3 text-xs text-gray-500 leading-relaxed">Nothing in it yet. Open a note and use <span className="text-gray-300">Add to {one}</span> on its page.</p>
                 ) : !book.noteIds.some(noteFits) ? (
                     <p className="px-3 py-3 text-xs text-gray-500 leading-relaxed">None of its notes match your search.</p>
                 ) : book.noteIds.map((id, i) => {
@@ -338,7 +345,7 @@ You can share them again later.`}
                                 <span
                                     onPointerDown={e => startDrag(e, i)}
                                     onClick={e => e.stopPropagation()}
-                                    title="Drag to another place in the workbook"
+                                    title={`Drag to another place in the ${lone}`}
                                     className="shrink-0 p-0.5 rounded text-gray-600 hover:text-gray-300 cursor-grab touch-none"
                                 >
                                     <GripVertical className="w-3.5 h-3.5" />
@@ -349,7 +356,7 @@ You can share them again later.`}
                             <span className="shrink-0 flex items-center opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity" onClick={e => e.stopPropagation()}>
                                         <button type="button" onClick={e => { e.stopPropagation(); openMenu(e, book, i); }} className={ICON_BUTTON} title="More actions"><MoreVertical className="w-3.5 h-3.5" /></button>
                                         {editable && (
-                                            <button type="button" onClick={() => removeNoteFromWorkbook(book.id, id).catch(failed)} className={ICON_BUTTON} title="Take it out of this workbook (the note stays)"><X className="w-3 h-3" /></button>
+                                            <button type="button" onClick={() => removeNoteFromWorkbook(book.id, id).catch(failed)} className={ICON_BUTTON} title={`Take it out of this ${lone} (the note stays)`}><X className="w-3 h-3" /></button>
                                         )}
                                     </span>
                         </div>

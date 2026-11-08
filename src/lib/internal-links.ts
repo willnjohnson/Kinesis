@@ -97,7 +97,7 @@ export function findGlossaryTerms(text: string): string[] {
  *  load (see lib/local-paths.ts). */
 export function markdownUrlTransform(url: string, key?: string): string {
     if (url.startsWith(LINK_SCHEME)) return url;
-    if (key === 'src' || /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif|tiff?)$/i.test(url) || /^file:\/\//i.test(url)) {
+    if (key === 'src' || /\.(pdf|png|jpe?g|gif|webp|bmp|svg|ico|avif|tiff?)($|[?#])/i.test(url) || /^file:\/\//i.test(url)) {
         const local = localPathToSrc(url);
         if (local) return local;
     }

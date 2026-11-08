@@ -9,6 +9,7 @@ import { useDragReorder, DropIndicator, type DropPlace } from '../../hooks/useDr
 import { InProgressIcon } from '../ui/MarkIcons';
 import { MODE_LABEL, repeatLabel, trackColor, niceDate, trackTime, statusLine, PriorityMark, Marked, EntryTitle } from './shared';
 import { ConfirmDialog } from '../ConfirmDialog';
+import { plural } from '../../lib/workspace';
 
 /**
  * Where a drag leaves a track's entries (each folder followed by what's in it), or null when the drop changes nothing.
@@ -310,6 +311,8 @@ interface Found { id: string; title: string; sub?: string | null; thumb?: string
  *  Pinned (what the reader is working on now, so most likely what's wanted), then All Videos, without the pinned ones
  *  again. */
 export function AddEntry({ onAddVideo, onAddNote, onAddWorkbook, onNewTask, onNewFolder }: { onAddVideo: (videoId: string) => void; onAddNote?: (noteId: string) => void; onAddWorkbook?: (workbookId: string) => void; onNewTask: () => void; onNewFolder?: () => void }) {
+    const { labels } = useWorkspace();
+    const lmany = plural(labels.aliasWorkbook).toLowerCase();
     const [looking, setLooking] = useState<false | 'video' | 'note' | 'workbook'>(false);
     const [text, setText] = useState('');
     // null while a lookup is on its way. With nothing typed, the library's newest videos (as the link picker shows), or
@@ -410,10 +413,10 @@ export function AddEntry({ onAddVideo, onAddNote, onAddWorkbook, onNewTask, onNe
                 {onAddWorkbook && (
                     <button
                         onClick={() => setLooking('workbook')}
-                        title="Add a workbook's notes to the end of this track, in the workbook's order: A page a step. Notes already on the track are left where they are."
+                        title={`Add the notes of one of your ${lmany} to the end of this track, in its order: A page a step. Notes already on the track are left where they are.`}
                         className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold text-gray-400 hover:text-white hover:bg-[#272727] transition-colors cursor-pointer whitespace-nowrap"
                     >
-                        <BookOpenText className="w-3.5 h-3.5" /> Workbook
+                        <BookOpenText className="w-3.5 h-3.5" /> {labels.aliasWorkbook}
                     </button>
                 )}
                 <button
@@ -447,7 +450,7 @@ export function AddEntry({ onAddVideo, onAddNote, onAddWorkbook, onNewTask, onNe
                     onChange={e => setText(e.target.value)}
                     onContextMenu={handlePlainContextMenu}
                     onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); close(); } }}
-                    placeholder={looking === 'workbook' ? 'Look up a workbook...' : looking === 'note' ? 'Look up a note...' : 'Look up a video in the library...'}
+                    placeholder={looking === 'workbook' ? `Look up ${lmany}...` : looking === 'note' ? 'Look up a note...' : 'Look up a video in the library...'}
                     className="flex-1 bg-[#0f0f0f] border border-[#333] focus:border-[var(--k-accent)] outline-none rounded-lg px-3 py-1.5 text-sm text-white placeholder-gray-600"
                 />
                 <button onClick={close} className="p-1.5 text-gray-500 hover:text-white transition-colors cursor-pointer" title="Done adding"><X className="w-4 h-4" /></button>
@@ -462,7 +465,7 @@ export function AddEntry({ onAddVideo, onAddNote, onAddWorkbook, onNewTask, onNe
                     {error ? (
                         <p className="px-3 py-2 text-[11px] text-red-400 break-words">{error}</p>
                     ) : results && results.length === 0 && pinned.length === 0 ? (
-                        <p className="px-3 py-2 text-[11px] text-gray-500">{looking === 'workbook' ? (text.trim() ? 'No workbooks match.' : 'No workbooks with notes in them yet.') : looking === 'note' ? (text.trim() ? 'No notes match.' : 'No notes yet.') : text.trim() ? 'No videos match.' : 'The library has no videos yet.'}</p>
+                        <p className="px-3 py-2 text-[11px] text-gray-500">{looking === 'workbook' ? (text.trim() ? `No ${lmany} match.` : `No ${lmany} with notes in them yet.`) : looking === 'note' ? (text.trim() ? 'No notes match.' : 'No notes yet.') : text.trim() ? 'No videos match.' : 'The library has no videos yet.'}</p>
                     ) : results && (() => {
                         const row = (v: Found) => (
                             <li key={v.id}>

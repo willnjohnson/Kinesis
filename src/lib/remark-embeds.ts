@@ -94,18 +94,85 @@ function markChannelInfo(paragraph: Paragraph) {
 }
 
 const IS_LOCAL_OR_MEDIA = /^(?:file:\/\/\/?|[A-Za-z]:[\\/]|\\\\|\/(?!\/)|https?:\/\/)/i;
-const MEDIA_EXTENSIONS = /\.(pdf|png|jpe?g|gif|webp|bmp|svg|ico|avif|tiff?)$/i;
+const MEDIA_EXTENSIONS = /\.(pdf|png|jpe?g|gif|webp|bmp|svg|ico|avif|tiff?)($|[?#])/i;
+
+function phrasingToText(node: RootContent | PhrasingContent): string {
+    if ('value' in node && typeof (node as { value?: unknown }).value === 'string') {
+        const val = (node as { value: string }).value;
+        if (node.type === 'inlineCode') return '`' + val + '`';
+        return val;
+    }
+    if ('children' in node && Array.isArray((node as { children?: unknown[] }).children)) {
+        const inner = (node as { children: PhrasingContent[] }).children.map(phrasingToText).join('');
+        if (node.type === 'emphasis') return '_' + inner + '_';
+        if (node.type === 'strong') return '**' + inner + '**';
+        if (node.type === 'delete') return '~~' + inner + '~~';
+        return inner;
+    }
+    return '';
+}
 
 /** CommonMark does not parse destinations with spaces inside `(...)` unless wrapped in `<...>`.
- *  This recovers local file paths and media links with spaces from plain text nodes, creating
+ *  This recovers local file paths and media links with spaces from plain text and phrasing nodes,
+ *  including cases where underscores or hyphens in filenames were parsed as formatting, creating
  *  proper image and link nodes with support for balanced parentheses. */
 export function transformLocalMedia(parent: Root | RootContent) {
     if (!('children' in parent) || !Array.isArray(parent.children)) return;
+    const children = (parent as { children: RootContent[] }).children;
     const next: RootContent[] = [];
-    for (const child of parent.children as RootContent[]) {
-        if (child.type === 'text' && child.value && child.value.includes('](')) {
-            const str = child.value;
+
+    let idx = 0;
+    while (idx < children.length) {
+        const child = children[idx];
+        if (child.type === 'text' && child.value && (child.value.includes('](') || /(!?)\[[^\]]*\]\(/.test(child.value))) {
+            let str = child.value;
+            let endIdx = idx;
+
+            // Check if there's an opener whose destination does not close in child.value
             const openerRegex = /(!?)\[([^\]]*)\]\(/g;
+            let needsLookahead = false;
+            while (openerRegex.exec(str) !== null) {
+                let d = 1;
+                let j = openerRegex.lastIndex;
+                while (j < str.length && d > 0) {
+                    if (str[j] === '(') d++;
+                    else if (str[j] === ')') d--;
+                    else if (str[j] === '\n' || str[j] === '\r') break;
+                    j++;
+                }
+                if (d > 0) {
+                    needsLookahead = true;
+                    break;
+                }
+            }
+
+            if (needsLookahead) {
+                // Stitch subsequent phrasing nodes until balanced or no more phrasing nodes
+                for (let k = idx + 1; k < children.length; k++) {
+                    const sibling = children[k];
+                    if (['text', 'emphasis', 'strong', 'delete', 'inlineCode'].includes(sibling.type)) {
+                        const sText = phrasingToText(sibling);
+                        str += sText;
+                        endIdx = k;
+                        // check if balanced
+                        let d = 1;
+                        let startPos = str.indexOf('](') + 2;
+                        let j = startPos;
+                        while (j < str.length && d > 0) {
+                            if (str[j] === '(') d++;
+                            else if (str[j] === ')') d--;
+                            else if (str[j] === '\n' || str[j] === '\r') break;
+                            j++;
+                        }
+                        if (d === 0) break;
+                    } else {
+                        break;
+                    }
+                }
+            }
+
+            // Now parse str for links/images
+            openerRegex.lastIndex = 0;
             let match: RegExpExecArray | null;
             let lastIndex = 0;
             let foundAny = false;
@@ -150,14 +217,19 @@ export function transformLocalMedia(parent: Root | RootContent) {
                 if (lastIndex < str.length) {
                     next.push({ type: 'text', value: str.slice(lastIndex) } as RootContent);
                 }
+                idx = endIdx + 1;
+                continue;
             } else {
                 next.push(child);
+                idx++;
+                continue;
             }
         } else {
             if ('children' in child && Array.isArray((child as Root | RootContent).children)) {
                 transformLocalMedia(child as RootContent);
             }
             next.push(child);
+            idx++;
         }
     }
     (parent as { children: RootContent[] }).children = next;

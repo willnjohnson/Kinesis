@@ -1,3 +1,18 @@
+# Changelog (v0.5.9)
+
+## Added
+- **Context Menu Update:** Added ability to select local file, with flyout options for PDF and image.
+- **Alias:** Added alias for Workbooks.
+
+## Fixed
+- **Local file paths:** Supports common file name characters like spaces, underscores, and hyphens.
+
+## Updated
+- **Max Tokenization:** Tokenization now dynamically processes the full length of transcripts instead of using a fixed character cap.
+- **Other Impovements:**
+  - Display 3 earlier days before Today in Logs, instead of showing Today's entry in absolute center.
+  - Truncate "Sequence (Create Sequence) text on text-overflow in the Sidebar.
+
 # Changelog (v0.5.8)
 
 ## Added
@@ -7,8 +22,8 @@
 
   `![PDF Name](/home/name/Documents/file.pdf)`
 
-## Fixed (Further Updated in 0.5.9)
-- **Max Tokenization:** Tokenization now dynamically processes the full length of transcripts instead of using a fixed character cap.
+## Fixed
+- **Max Tokenization:** Increased max tokenization of transcripts from 50,000 characters to 300,000 characters.
 
 # Changelog (v0.5.7)
 
@@ -37,37 +52,3 @@
     `![Image](file:///C:/Users/Name/Pictures/Image.png)`
 
     `![Image](/home/name/Pictures/Image.png)`
-
-# Changelog (v0.5.5)
-
-## Added
-- **Notifications:** Added a notification modal upon entering a workspace to bring pending action items to the user's attention, rather than relying solely on the easily overlooked pin indicator in the titlebar.
-
-## Improved
-- **Notes filtering:** Added a **No Drives** option to the Notes panel's Drive filter to show notes that haven't been assigned to a Drive.
-- **Markdown insertion spacing:** Improved context-menu insertions in the Notes Markdown editor to add appropriate blank-line spacing when inserting formatting into empty lines between existing text blocks.
-- **Cite Moment:** Added option to toggle between citing timestamped video in the video player as a Thought or as a Quote. (Previously, citing moments only represented blockquotes as Thoughts).
-- **Full-text search:** Improved database-backed full-text search (FTS) to enhance search functionality.
-- **Themes:** Added Content Theme tab, so user can separate theme for reading content from the rest of the workspace theme.
-- **Q&A Format:** Uses blockquote format to construct Q&A (three ways) to address previous limitations of Q&A (previously single-line only):
-
-```
-First:
-> [!QA] Single-line Question?
-> Single-line Answer
-
-Second (note: equivalent to previous, but for readability):
-> [!QA]
-> Single-line Question?
-> Single-line Answer
-
-Third (note: `---` separates question from answer):
-> [!QA]
-> Multi-line
->
-> Question?
-> ---
-> Multi-line
->
-> Answer
-```

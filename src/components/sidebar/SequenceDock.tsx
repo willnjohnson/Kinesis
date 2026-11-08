@@ -335,9 +335,11 @@ export function SequenceDock({
                             className="flex items-center gap-1.5 shrink min-w-0 px-2 py-1 rounded-md text-[11px] font-bold text-[#aaaaaa] hover:text-white hover:bg-[#333] transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-default disabled:hover:text-[#aaaaaa] disabled:hover:bg-transparent"
                         >
                             <ListOrdered className="w-3.5 h-3.5 shrink-0" />
-                            <span className="shrink-0">{sequence}</span>
-                            {current && <span className="shrink-0 tabular-nums">({positionLabel(current)})</span>}
-                            {!current && !currentDrive && <span className="truncate">Create {sequence}</span>}
+                            <span className="min-w-0 truncate">
+                                {sequence}
+                                {current && <span className="tabular-nums"> ({positionLabel(current)})</span>}
+                                {!current && !currentDrive && ` Create ${sequence}`}
+                            </span>
                         </button>
                     </div>
 
