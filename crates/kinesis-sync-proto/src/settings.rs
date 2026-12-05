@@ -168,6 +168,7 @@ pub const SYNCABLE_SETTINGS: &[&str] = &[
     "chunk_overlap",
     "max_chunks",
     "venice_model",
+    "venice_max_tokens",
     "venice_prompt",
     // Search history: how long entries are kept ("never", "6m", "3m", "1m")
     "searchHistoryClearAfter",
@@ -181,7 +182,8 @@ pub fn is_denied_setting(key: &str) -> bool {
     let k = key.trim();
     k.eq_ignore_ascii_case("api_key")
         || k.to_ascii_lowercase().ends_with("_api_key")
-        || k.to_ascii_lowercase().contains("token")
+        // `venice_max_tokens` is a numeric LLM output-limit setting, not an auth token.
+        || (k.to_ascii_lowercase().contains("token") && !k.eq_ignore_ascii_case("venice_max_tokens"))
         || k.to_ascii_lowercase().contains("secret")
         || k.starts_with("sync_")
         || k.starts_with("migrated")
@@ -215,7 +217,7 @@ mod tests {
 
     #[test]
     fn known_flags_are_syncable() {
-        for k in ["showBiography", "plugin_summarize_enabled", "venice_model", "customThemes"] {
+        for k in ["showBiography", "plugin_summarize_enabled", "venice_model", "venice_max_tokens", "customThemes"] {
             assert!(is_syncable_setting(k), "{k} should be syncable");
         }
     }

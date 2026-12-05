@@ -14,20 +14,47 @@ pub struct VeniceMessage {
 pub struct VeniceRequest {
     pub model: String,
     pub messages: Vec<VeniceMessage>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_tokens: Option<u64>,
 }
 
 // Fallback used whenever the `venice_model` setting is unset — kept in sync with schema.rs's
 // default seed value for that key.
 const DEFAULT_VENICE_MODEL: &str = "zai-org-glm-5";
 
-async fn call_venice_api(client: &reqwest::Client, route: &Route, model: &str, prompt: &str) -> Result<String, String> {
-    let request_body = VeniceRequest {
+/// Parses a `venice_max_tokens` setting into a positive integer, returning `None` when unset,
+/// blank, zero, or non-numeric so Venice falls back to the model's own default.
+pub(crate) fn parse_venice_max_tokens(raw: Option<&str>) -> Option<u64> {
+    raw.map(str::trim)
+        .filter(|s| !s.is_empty())
+        .and_then(|s| s.parse::<u64>().ok())
+        .filter(|&n| n > 0)
+}
+
+fn read_venice_max_tokens(db_path: &str) -> Option<u64> {
+    let raw = db::get_setting(db_path, "venice_max_tokens").unwrap_or(None);
+    parse_venice_max_tokens(raw.as_deref())
+}
+
+fn build_venice_request(model: &str, prompt: &str, max_tokens: Option<u64>) -> VeniceRequest {
+    VeniceRequest {
         model: model.to_string(),
         messages: vec![VeniceMessage {
             role: "user".to_string(),
             content: prompt.to_string(),
         }],
-    };
+        max_tokens,
+    }
+}
+
+async fn call_venice_api(
+    client: &reqwest::Client,
+    route: &Route,
+    model: &str,
+    prompt: &str,
+    max_tokens: Option<u64>,
+) -> Result<String, String> {
+    let request_body = build_venice_request(model, prompt, max_tokens);
 
     // Direct with the user's own key, or through the sync server's license proxy (license.rs).
     let response = route
@@ -114,9 +141,10 @@ pub async fn summarize_transcript(app: AppHandle, transcript: String, handle: Op
         .unwrap_or(None)
         .filter(|m| !m.trim().is_empty())
         .unwrap_or_else(|| DEFAULT_VENICE_MODEL.to_string());
+    let max_tokens = read_venice_max_tokens(&db_path);
 
     let client = reqwest::Client::new();
-    let result = call_venice_api(&client, &route, &model, &prompt).await?;
+    let result = call_venice_api(&client, &route, &model, &prompt, max_tokens).await?;
     Ok(post_process(&db_path, result))
 }
 
@@ -256,7 +284,9 @@ pub async fn generate_image(app: AppHandle, prompt: String) -> Result<String, St
 
 #[cfg(test)]
 mod tests {
-    use super::alias_awareness_prefix;
+    use super::{
+        alias_awareness_prefix, build_venice_request, parse_venice_max_tokens, read_venice_max_tokens,
+    };
     use rusqlite::{params, Connection};
 
     fn db_with_bio(alias: &str) -> String {
@@ -310,5 +340,48 @@ mod tests {
         set_alias_awareness(&path2, false);
         assert!(alias_awareness_prefix(&path2, Some("@Creator")).is_empty());
         assert!(alias_awareness_prefix(&path2, None).is_empty());
+    }
+
+    #[test]
+    fn parse_max_tokens_accepts_positive_integers_only() {
+        assert_eq!(parse_venice_max_tokens(None), None);
+        assert_eq!(parse_venice_max_tokens(Some("")), None);
+        assert_eq!(parse_venice_max_tokens(Some("   ")), None);
+        assert_eq!(parse_venice_max_tokens(Some("0")), None);
+        assert_eq!(parse_venice_max_tokens(Some("-100")), None);
+        assert_eq!(parse_venice_max_tokens(Some("12.5")), None);
+        assert_eq!(parse_venice_max_tokens(Some("abc")), None);
+        assert_eq!(parse_venice_max_tokens(Some("1")), Some(1));
+        assert_eq!(parse_venice_max_tokens(Some(" 131072 ")), Some(131072));
+    }
+
+    #[test]
+    fn venice_request_serializes_max_tokens_only_when_set() {
+        let default_req = build_venice_request("zai-org-glm-5", "hello", None);
+        let default_json = serde_json::to_value(&default_req).unwrap();
+        assert!(default_json.get("max_tokens").is_none());
+
+        let override_req = build_venice_request(
+            "zai-org-glm-5-2:enable_web_search=on",
+            "hello",
+            Some(131072),
+        );
+        let override_json = serde_json::to_value(&override_req).unwrap();
+        assert_eq!(override_json["model"], "zai-org-glm-5-2:enable_web_search=on");
+        assert_eq!(override_json["max_tokens"], 131072);
+    }
+
+    #[test]
+    fn read_max_tokens_reads_from_settings_table() {
+        let path = db_with_bio("");
+        assert_eq!(read_venice_max_tokens(&path), None);
+
+        crate::db::set_setting(&path, "venice_max_tokens", "131072").unwrap();
+        assert_eq!(read_venice_max_tokens(&path), Some(131072));
+
+        crate::db::set_setting(&path, "venice_max_tokens", "").unwrap();
+        assert_eq!(read_venice_max_tokens(&path), None);
+
+        let _ = std::fs::remove_file(&path);
     }
 }

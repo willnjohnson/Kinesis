@@ -9,6 +9,7 @@ import { remarkTimestamps } from '../lib/remark-timestamps';
 import { remarkEmbeds } from '../lib/remark-embeds';
 import { markdownUrlTransform } from '../lib/internal-links';
 import { MarkdownLink } from './MarkdownLink';
+import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 import { useFlags } from '../hooks/useFlags';
 import { useWorkspace } from '../hooks/useWorkspace';
 import { getTagVideosPreview, searchLibrary, type Video, type GlossaryTerm } from '../api';
@@ -142,6 +143,7 @@ export function TermDefinitionModal({ term, onClose, onSearch, onOpenVideo, onEd
      urlTransform={markdownUrlTransform}
                                 components={{
                                     a: MarkdownLink,
+                                    pre: MarkdownCodeBlock,
                                     img: ({ node, ...props }) => (
                                         <img
                                             {...props}

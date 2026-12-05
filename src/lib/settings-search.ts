@@ -31,6 +31,7 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
     // API Key
     { label: 'YouTube API key', tab: 'api', apiSection: 'youtube', keywords: 'youtube data api key google quota' },
     { label: 'Venice AI API key', tab: 'api', apiSection: 'venice', keywords: 'venice ai api key balance funding credit' },
+    { label: 'Venice AI model & max tokens', tab: 'api', apiSection: 'venice', keywords: 'venice model max tokens max_tokens glm output limit' },
     { label: 'Pixabay API key', tab: 'api', apiSection: 'pixabay', keywords: 'pixabay api key stock photos images' },
 
     // Database

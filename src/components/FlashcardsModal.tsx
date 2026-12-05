@@ -11,6 +11,7 @@ import { ALL_TERMS, studyDecks, studyTerms } from '../lib/glossary';
 import { useWorkspace } from '../hooks/useWorkspace';
 import { Modal } from './Modal';
 import { MarkdownLink } from './MarkdownLink';
+import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 import { remarkHighlight } from '../lib/remark-highlight';
 import { remarkCallouts } from '../lib/remark-callouts';
 import { remarkTimestamps } from '../lib/remark-timestamps';
@@ -112,7 +113,7 @@ function Face({ side, entry, back }: { side: Front; entry: GlossaryTerm; back: b
                             remarkPlugins={[remarkGfm, remarkCallouts, remarkHighlight, [remarkTimestamps, { chips: false }]]}
                             rehypePlugins={CODE_HIGHLIGHT}
                             urlTransform={markdownUrlTransform}
-                            components={{ a: MarkdownLink }}
+                            components={{ a: MarkdownLink, pre: MarkdownCodeBlock }}
                         >
                             {entry.definition}
                         </ReactMarkdown>

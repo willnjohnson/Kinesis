@@ -43,6 +43,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 import { ContextMenu, type ContextMenuItem } from './ContextMenu';
 import { DriveTreeList, driveLabel, useDismiss } from './DriveTreeList';
 import { MarkdownLink } from './MarkdownLink';
+import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 import { MENTIONS_ATTR } from './MentionGhost';
 import type { NotificationContent } from './Notification';
 import { TrashChip } from './TrashChip';
@@ -564,6 +565,7 @@ function NoteReading({ body, localBadge = false }: { body: string; localBadge?: 
                         blockquote: Quote,
                         div: NoteBlock,
                         li: NoteItem,
+                        pre: MarkdownCodeBlock,
                         // By now markdownUrlTransform has already turned a local path into Tauri's asset URL, so `src`
                         // is checked for that form (isLocalSrc), not run through localPathToSrc again. PDFs written as
                         // ![Label](C:/path/to/file.pdf) end up here too: instead of a broken <img>, they render as a

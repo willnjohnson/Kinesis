@@ -1,5 +1,20 @@
+import { isValidElement, type ReactNode } from 'react';
 import rehypeHighlight from 'rehype-highlight';
 import type { Options } from 'react-markdown';
+
+/** Extracts plain text from React children (handles highlight.js `<span>` trees as a fallback). */
+export function extractCodeText(node: ReactNode): string {
+    if (node == null || typeof node === 'boolean') return '';
+    if (typeof node === 'string' || typeof node === 'number') return String(node);
+    if (Array.isArray(node)) return node.map(extractCodeText).join('');
+    if (isValidElement<{ children?: ReactNode }>(node)) return extractCodeText(node.props.children);
+    return '';
+}
+
+/** Strips the single trailing newline that CommonMark fenced code blocks emit inside `<code>`. */
+export function normalizeCopiedCode(raw: string): string {
+    return raw.replace(/\n$/, '');
+}
 
 /**
  * Colors the code in a fenced block that names its language:

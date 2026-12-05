@@ -5,7 +5,7 @@ import {
     setVenicePrompt as saveVenicePromptCmd, type KeyStatus,
 } from "../../api";
 import { useLockedSettings, LOCKED_TITLE } from "../../hooks/useLockedSettings";
-import { DEFAULT_VENICE_MODEL } from "../../lib/venice";
+import { DEFAULT_VENICE_MODEL, validateVeniceMaxTokens } from "../../lib/venice";
 import { ApiKeyField } from "./ApiKeyField";
 import { ApiPanelHeading, API_GUIDES } from "./ApiPanelHeading";
 import { settingsSecondaryBtn } from "./buttons";
@@ -21,8 +21,13 @@ export function VeniceApiPanel() {
     const [modelInput, setModelInput] = useState("");
     const [modelSaved, setModelSaved] = useState(false);
     const [modelBusy, setModelBusy] = useState(false);
+    const [maxTokens, setMaxTokens] = useState("");
+    const [maxTokensInput, setMaxTokensInput] = useState("");
+    const [maxTokensSaved, setMaxTokensSaved] = useState(false);
+    const [maxTokensBusy, setMaxTokensBusy] = useState(false);
     // Why a save failed, shown in the box it belongs to.
     const [modelError, setModelError] = useState<string | null>(null);
+    const [maxTokensError, setMaxTokensError] = useState<string | null>(null);
     const [optionsError, setOptionsError] = useState<string | null>(null);
     // Seeded true/false respectively at DB init (see schema.rs), so a missing row shouldn't
     // normally happen — the ?? fallback just keeps a stale/pre-migration database from reading as
@@ -32,6 +37,7 @@ export function VeniceApiPanel() {
     const [aliasAwarenessEnabled, setAliasAwarenessEnabled] = useState<boolean | null>(null);
     const isLocked = useLockedSettings();
     const modelLocked = isLocked("venice_model");
+    const maxTokensLocked = isLocked("venice_max_tokens");
     const stripQuotesLocked = isLocked("stripQuoteblockQuotes");
     const stripEmojisLocked = isLocked("stripHeaderEmojis");
     const aliasAwarenessLocked = isLocked("aliasAwarenessEnabled");
@@ -44,6 +50,12 @@ export function VeniceApiPanel() {
             const resolved = m && m.trim() ? m : DEFAULT_VENICE_MODEL;
             setModel(resolved);
             setModelInput(resolved);
+        });
+        getSetting("venice_max_tokens").then(v => {
+            const checked = validateVeniceMaxTokens(v ?? "");
+            const resolved = checked.value ?? "";
+            setMaxTokens(resolved);
+            setMaxTokensInput(resolved);
         });
         getSetting("stripQuoteblockQuotes").then(v => setStripQuotes(v == null ? true : v === "true"));
         getSetting("stripHeaderEmojis").then(v => setStripEmojis(v === "true"));
@@ -79,6 +91,32 @@ export function VeniceApiPanel() {
             setModelError("Couldn't save the model. Please try again.");
         } finally {
             setModelBusy(false);
+        }
+    };
+
+    const maxTokensValidation = validateVeniceMaxTokens(maxTokensInput);
+    const maxTokensDirty = maxTokensValidation.value !== null && maxTokensValidation.value !== maxTokens;
+    const displayedMaxTokensError = maxTokensValidation.error ?? maxTokensError;
+
+    const persistMaxTokens = async (raw: string) => {
+        const checked = validateVeniceMaxTokens(raw);
+        if (checked.value === null) {
+            setMaxTokensError(checked.error);
+            return;
+        }
+        const next = checked.value;
+        setMaxTokensBusy(true);
+        setMaxTokensError(null);
+        try {
+            await setSetting("venice_max_tokens", next);
+            setMaxTokens(next);
+            setMaxTokensInput(next);
+            setMaxTokensSaved(true);
+            window.setTimeout(() => setMaxTokensSaved(false), 1500);
+        } catch {
+            setMaxTokensError("Couldn't save max tokens. Please try again.");
+        } finally {
+            setMaxTokensBusy(false);
         }
     };
 
@@ -142,6 +180,52 @@ export function VeniceApiPanel() {
                     </button>
                 </div>
                 {modelError && <SaveError message={modelError} />}
+
+                <div className="mt-4 pt-4 border-t border-[#303030]">
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                        <span className="text-xs font-bold text-white">Max Tokens</span>
+                        <span className="text-[10px] text-[#888888]">
+                            {maxTokens ? `Override: ${Number(maxTokens).toLocaleString()}` : "Using model default"}
+                        </span>
+                    </div>
+                    <p className="text-[10px] text-[#aaaaaa] mb-3">
+                        Optional positive integer override for the model&apos;s <span className="font-mono">max_tokens</span> output limit (for example, <span className="font-mono">131072</span> for large transcripts). Leave blank to use the model&apos;s default, and check Venice&apos;s model docs for your chosen model&apos;s valid maximum.
+                    </p>
+                    <div className="flex items-center gap-2">
+                        <input
+                            type="text"
+                            inputMode="numeric"
+                            placeholder="Model default (e.g. 131072)"
+                            value={maxTokensInput}
+                            onChange={(e) => {
+                                setMaxTokensInput(e.target.value);
+                                setMaxTokensError(null);
+                            }}
+                            onKeyDown={(e) => { if (e.key === "Enter" && !maxTokensLocked) void persistMaxTokens(maxTokensInput); }}
+                            disabled={maxTokensLocked}
+                            title={maxTokensLocked ? LOCKED_TITLE : undefined}
+                            className="flex-1 bg-[#1a1a1a] border border-[#303030] hover:border-[#505050] outline-none rounded-lg px-3 py-2 text-[11px] text-white placeholder-[#444] transition-colors font-mono disabled:opacity-50"
+                        />
+                        {maxTokens !== "" && !maxTokensLocked && (
+                            <button
+                                type="button"
+                                onClick={() => void persistMaxTokens("")}
+                                disabled={maxTokensBusy}
+                                className={`${settingsSecondaryBtn} shrink-0`}
+                            >
+                                Reset
+                            </button>
+                        )}
+                        <button
+                            onClick={() => void persistMaxTokens(maxTokensInput)}
+                            disabled={maxTokensLocked || maxTokensBusy || !maxTokensDirty}
+                            className={`${settingsSecondaryBtn} shrink-0`}
+                        >
+                            {maxTokensSaved ? <Check className="w-3.5 h-3.5" /> : "Save"}
+                        </button>
+                    </div>
+                    {displayedMaxTokensError && <SaveError message={displayedMaxTokensError} />}
+                </div>
             </div>
 
             <PromptEditor

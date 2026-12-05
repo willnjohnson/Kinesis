@@ -8,6 +8,7 @@ import { markdownUrlTransform } from '../lib/internal-links';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { linkChannelInfoFooters } from '../api';
 import { Modal } from './Modal';
+import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 
 /** One-off fixes a release can offer in its notes: a link to `action:<name>` in whats-new.md shows as a button that
  *  runs it (and says how it went). Only the app's own notes are drawn here, so only these can be asked for. */
@@ -131,6 +132,7 @@ export function WhatsNewModal({ onClose }: { onClose: () => void }) {
                     remarkPlugins={[remarkGfm, remarkEmbeds]}
                     urlTransform={url => (url.startsWith('action:') ? url : markdownUrlTransform(url))}
                     components={{
+                        pre: MarkdownCodeBlock,
                         a: ({ href, children }) => (href?.startsWith('action:')
                             ? <ActionButton name={href.slice('action:'.length)}>{children}</ActionButton>
                             : <a href={href}>{children}</a>),

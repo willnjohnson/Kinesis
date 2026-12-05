@@ -47,6 +47,7 @@ import { formatClock, parseClock } from '../lib/remark-timestamps';
 import { BacklinksList } from './BacklinksList';
 import { SidebarHeader } from './sidebar/SidebarHeader';
 import { MarkdownLink } from './MarkdownLink';
+import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 import { TermDefinitionModal } from './TermDefinitionModal';
 import { useCloseOnNavigate } from '../lib/navigation';
 import { useWorkspace } from '../hooks/useWorkspace';
@@ -1790,6 +1791,7 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ isOpe
  urlTransform={markdownUrlTransform}
                                                                      components={{
                                                                          a: MarkdownLink,
+                                                                         pre: MarkdownCodeBlock,
                                                                           img: ({ node, ...props }) => (
                                                                              (() => {
                                                                                  const src = props.src || '';
@@ -1877,6 +1879,7 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ isOpe
  urlTransform={markdownUrlTransform}
                                                             components={{
                                                                 a: MarkdownLink,
+                                                                pre: MarkdownCodeBlock,
                                                                  img: ({ node, ...props }) => (
                                                                      <img
                                                                          {...props}
@@ -2204,7 +2207,7 @@ export const Sidebar = forwardRef<SidebarHandle, Props>(function Sidebar({ isOpe
                                                 onClick={handleOnSave}
                                                 disabled={loading || isTranscriptInvalid || checkingDb}
                                                 title={isTranscriptInvalid ? "No transcript to save" : `Save to ${labels.aliasLibrary}`}
-                                                className={`flex-1 min-w-0 py-1.5 rounded-lg bg-red-600 text-white transition-all text-xs font-bold disabled:opacity-20 flex items-center justify-center gap-2 ${loading || isTranscriptInvalid || checkingDb ? 'cursor-default' : 'hover:bg-red-500 cursor-pointer'}`}
+                                                className={`flex-1 min-w-0 py-1.5 rounded-lg border border-[#383838] bg-[#222222] text-white transition-all text-xs font-bold disabled:opacity-20 flex items-center justify-center gap-2 ${loading || isTranscriptInvalid || checkingDb ? 'cursor-default' : 'hover:bg-[#3f3f3f] cursor-pointer'}`}
                                             >
                                                 <Save className="w-3.5 h-3.5 shrink-0" />
                                                 <span className="truncate">Save</span>

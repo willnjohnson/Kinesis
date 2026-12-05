@@ -9,6 +9,7 @@ import { remarkSourceLines } from '../../lib/preview-sync';
 import { remarkTimestamps, splitTimestamps, SEEK_ATTR, TIMESTAMP_CLASS } from '../../lib/remark-timestamps';
 import { markdownUrlTransform } from '../../lib/internal-links';
 import { MarkdownLink } from '../MarkdownLink';
+import { MarkdownCodeBlock } from '../MarkdownCodeBlock';
 
 // Past this many characters a transcript is shown as plain text: rendering that much markdown at once
 // can make the sidebar sluggish, and a transcript that long is almost certainly raw captions anyway.
@@ -63,6 +64,7 @@ export function TranscriptText({ text, onImageClick, sourceLines }: Props) {
                 urlTransform={markdownUrlTransform}
                 components={{
                     a: MarkdownLink,
+                    pre: MarkdownCodeBlock,
                     img: ({ node: _node, ...props }) => (
                         <img {...props} className="rounded-xl border border-white/10 cursor-pointer" onClick={() => onImageClick?.(props.src || '')} />
                     ),

@@ -13,6 +13,7 @@ import { remarkTimestamps } from '../lib/remark-timestamps';
 import { remarkEmbeds } from '../lib/remark-embeds';
 import { foldVideoLinkTimes, markdownUrlTransform } from '../lib/internal-links';
 import { MarkdownLink } from './MarkdownLink';
+import { MarkdownCodeBlock } from './MarkdownCodeBlock';
 import { BacklinksList } from './BacklinksList';
 import { useBioPreview } from './GlossaryPreview';
 import { AlphabetJumpNav } from './AlphabetJumpNav';
@@ -886,6 +887,7 @@ export function BiographyModal({ biography: given, onClose, onVideoSelect, onEdi
  urlTransform={markdownUrlTransform}
                                    components={{
                                        a: MarkdownLink,
+                                       pre: MarkdownCodeBlock,
                                        img: ({ node, ...props }) => (
                                            <img
                                                {...props}
